@@ -81,3 +81,6 @@ models/*.thneed
 
 .kilo
 .vscode
+
+.probe
+.plans
