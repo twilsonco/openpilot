@@ -10,7 +10,9 @@ supported vehicles. This fork concentrates on GM vehicles, specifically the Chev
 ## Coding Practices & Contracts
 
 Forward-looking rules for new work. The ~7,000-commit history predates them — do not read conformance into
-old commits; the Volt commits awaiting a backfill note are in [docs/plan-nested-agents-md.md](docs/plan-nested-agents-md.md) §9.
+old commits. The Volt commits awaiting a backfill note were inventoried in the doc-writing plan; that file was
+removed from the tree (`c84ed455ff`) and lives in git history:
+`git show f7eed40839:docs/plan-nested-agents-md.md` §9.
 
 ### 1. Conventional commits
 
@@ -81,7 +83,13 @@ original version of this file but do not exist in the tree.
     `panda/board/safety/safety_gm_ascm.h` (`SAFETY_GM_ASCM`) and `panda/board/safety/safety_defaults.h`
     are `ALLOW_DEBUG`-only; `DRIFT:panda/safety/` and `DRIFT:safety.c` do not exist (registry:
     `panda/board/safety.h:253`)
-- [`selfdrive/car/gm/`](selfdrive/car/gm/AGENTS.md) — the GM/Volt car port: `selfdrive/car/gm/values.py`,
+- [`selfdrive/car/`](selfdrive/car/AGENTS.md) — the generic car layer: `selfdrive/car/car_helpers.py`
+  (fingerprint + `get_car`, incl. the fork's `FORCE_VOLT`/`FPVolt` at `selfdrive/car/car_helpers.py:179`),
+  `selfdrive/car/interfaces.py` (`CarInterfaceBase`, `CarStateBase`, `RadarInterfaceBase`, `FluxModel` NNFF),
+  `selfdrive/car/__init__.py` (shared helpers, `STD_CARGO_KG`, `apply_std_steer_torque_limits`),
+  `selfdrive/car/fingerprints.py`, `selfdrive/car/fw_versions.py`, `selfdrive/car/vin.py`,
+  `selfdrive/car/isotp_parallel_query.py`
+  - [`selfdrive/car/gm/`](selfdrive/car/gm/AGENTS.md) — the GM/Volt car port: `selfdrive/car/gm/values.py`,
   `selfdrive/car/gm/carstate.py`, `selfdrive/car/gm/interface.py`, `selfdrive/car/gm/carcontroller.py`,
   `selfdrive/car/gm/gmcan.py`, `selfdrive/car/gm/radar_interface.py`, `selfdrive/car/gm/models/`
 - [`selfdrive/controls/`](selfdrive/controls/AGENTS.md) — the three daemons:
@@ -120,12 +128,14 @@ original version of this file but do not exist in the tree.
 | 2017 physics | `mass 1607 + STD_CARGO_KG`, `wheelbase 2.69`, `steerRatio 17.7`, `tire_stiffness_factor 0.469`, `centerToFront 0.45 * wheelbase` `selfdrive/car/gm/interface.py:356-362` |
 | Safety model | `SafetyModel.gm` = 4 `selfdrive/car/gm/interface.py:315`; `panda/board/safety.h:24`, registry `panda/board/safety.h:258` |
 | Fork-only driving features | MADS `selfdrive/controls/lib/mads/`, one-pedal `selfdrive/car/gm/carcontroller.py:216-245`, lead+1 follow distance `selfdrive/controls/lib/lead_mpc.py:400-450`, auto-hold `selfdrive/car/gm/carstate.py:109` + `selfdrive/car/gm/carcontroller.py:326` |
+| Force-Volt fingerprint | `FPVolt` → `FORCE_VOLT` `selfdrive/car/car_helpers.py:179`, applied `selfdrive/car/car_helpers.py:191-194` (forces `CAR.VOLT`, needs a restart); `RECHECK_CANDIDATES` `selfdrive/car/car_helpers.py:178` |
 | Parameter planes | 203 opParams `common/op_params.py:329-774`; 174 `Params` keys `selfdrive/common/params.cc:124` |
 
 ## Nested Documentation
 
 | Directory | Doc | Scope |
 | --- | --- | --- |
+| `selfdrive/car/` | [`selfdrive/car/AGENTS.md`](selfdrive/car/AGENTS.md) | generic car layer: fingerprint/selection, `CarInterfaceBase`/`CarStateBase`, NNFF, shared helpers |
 | `selfdrive/car/gm/` | [`selfdrive/car/gm/AGENTS.md`](selfdrive/car/gm/AGENTS.md) | GM/Volt car port: values, CAN, state, interface, controller, radar |
 | `selfdrive/controls/` | [`selfdrive/controls/AGENTS.md`](selfdrive/controls/AGENTS.md) | `controlsd` / `plannerd` / `radard` daemons |
 | `selfdrive/controls/lib/` | [`selfdrive/controls/lib/AGENTS.md`](selfdrive/controls/lib/AGENTS.md) | planners, lateral/longitudinal control, events, MADS |
@@ -136,4 +146,5 @@ original version of this file but do not exist in the tree.
 
 Doc conventions: docs are Volt-first, cite `path:line`, flag `INFERRED:`/`UNVERIFIED:`, and spell stale
 paths as `DRIFT:path` (no space) so `python3 .probe/pathcheck.py` reports 0 missing. Probes live in
-`.probe/`; plan + progress log: [docs/plan-nested-agents-md.md](docs/plan-nested-agents-md.md).
+`.probe/` (git-ignored); the doc-writing plan + progress log is in git history
+(`git show f7eed40839:docs/plan-nested-agents-md.md`).
