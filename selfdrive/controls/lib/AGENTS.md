@@ -158,6 +158,33 @@ weighted shift (0.2499 m total at `d_prob` 0.25, `LP_offset` 0.16, lines at +/-1
 `apply_path_offset` (`lane_planner.py:951`) measures from the path it shifts, so the full-shift case is
 exact; the partial blend case errs toward the lane, which is where the lane lines are.
 
+Neighbouring subsystems, verified in this tree and deliberately left requiring lane lines. Ten findings
+were surveyed; this is what applies to this fork (the survey was run against an older tree, so the
+findings that do not exist here are named as such rather than cited):
+
+* **lane changes need geometry positioning does not.** `adjacentLaneWidth` is measured from raw lane-line
+  y at frame 0, and only when both of the side's lines clear `LANE_CHANGE_MIN_ADJACENT_LANE_LINE_PROB`
+  = 0.2 (`lateral_planner.py:26`, gate `:226-233`); the change is refused below
+  `LP.lane_width * LANE_CHANGE_ADJACENT_LANE_MIN_WIDTH_FACTOR` = 0.6 (`:27`, gate `:257`, alert `:274`).
+  Nothing in this feature touches that, so with no lines a lane change is refused while positioning keeps
+  driving the offset — the geometry is a precondition of the change, not of the offset.
+* **there is no driver-nudge lane-position entry point in this fork.** `nudge` here means *nudgeless lane
+  change* (`NudgelessLaneChange`, `lateral_planner.py:68-75`; alerts `events.py:346-359`), not a
+  lateral-offset shift, and there is no `nudge_lanes()` / `userDisableSteerNudge` path. The only
+  positioning inputs are the `LanePosition`, `AutoLanePositionActive` and `AutoAutoLanePosition` params.
+* **adjacent-lane width is a mean of raw geometry, never a prob-scaled quantity** (`lane_planner.py:323`,
+  `:327`, zeroed each frame at `:280-281`, sanity-gated by `AUTO_MAX_LANE_WIDTH_FACTOR * lane_width` at
+  `:333-337`). So the surveyed "filter collapses to ~0 as prob falls" does not exist here; the `== 0.`
+  reading *is* the no-data marker, which is why leg C's relaxed test treats 0 as unknown
+  (`no_laneline_mode` `:710`) — a width of 0 is never a measurement.
+* **F1/F2 — the reason the shift goes on the returned path:** `path_cost` (`lateral_planner.py:334`) and
+  `desire_path` (`:319`) are computed from `get_d_path`'s output, so shifting in place would leave the MPC
+  path weight and the desire blend on the unshifted path. `get_d_path` copies (`:899`) and shifts once.
+* **no UI change is needed:** lane lines are painted with alpha `lane_line_probs * 180`
+  (`selfdrive/ui/paint.cc:619`), so with no lines the overlay is transparent by design; the driver's
+  positioning indication is the planned path diverging from the model path, not the overlay.
+* **lane width never enters the positioning target** — see the `LP.lane_width` note above.
+
 ## 6. Longitudinal chain (coasting, regen, MADS lead braking)
 
 `Planner.__init__` (`longitudinal_planner.py:89`) builds three `LeadMpc` instances
@@ -210,8 +237,8 @@ on 2025-06-20 (`9745f6d28f`, `91e5b42436`, `ff0bde3c50`), steer-hunting fixes `4
 ## 9. Verify
 
 ```bash
-python3 .probe/volt_scan.py --refs --strict selfdrive/controls/lib/AGENTS.md   # 0 bad citations
-python3 .probe/pathcheck.py selfdrive/controls/lib/AGENTS.md                   # 0 missing paths
+python3.11 .probe/volt_scan.py --refs --strict selfdrive/controls/lib/AGENTS.md   # 0 bad citations
+python3.11 .probe/pathcheck.py selfdrive/controls/lib/AGENTS.md                   # 0 missing paths
 python3 .probe/volt_scan.py --hotspot selfdrive/controls/lib                    # refresh section 7
 
 # §5.1 lane positioning suite (python3.11: the only interpreter here with numpy; .probe is git-ignored)
