@@ -330,7 +330,7 @@ class LateralPlanner():
       self.libmpc.set_weights(self.path_cost, self.heading_cost, self.steer_rate_cost)
       self.laneless_mode_status = False
     elif self.laneless_mode == 1:
-      d_path_xyz = self.path_xyz
+      d_path_xyz = self.LP.apply_path_offset(self.path_xyz)
       path_cost = np.clip(abs(self.path_xyz[0,1]/self.path_xyz_stds[0,1]), 0.5, 3.0) * self.path_cost
       # Heading cost is useful at low speed, otherwise end of plan can be off-heading
       heading_cost = interp(v_ego, [5.0, 10.0], [self.heading_cost, 0.0])
@@ -341,7 +341,7 @@ class LateralPlanner():
           or sm['longitudinalPlan'].visionMaxPredictedLateralAcceleration > 0.9 \
           or sm['longitudinalPlan'].visionCurrentLateralAcceleration > 0.8) \
         and self.lane_change_state == LaneChangeState.off:
-      d_path_xyz = self.path_xyz
+      d_path_xyz = self.LP.apply_path_offset(self.path_xyz)
       path_cost = np.clip(abs(self.path_xyz[0,1]/self.path_xyz_stds[0,1]), 0.5, 3.0) * self.path_cost
       # Heading cost is useful at low speed, otherwise end of plan can be off-heading
       heading_cost = interp(v_ego, [5.0, 10.0], [self.heading_cost, 0.0])
@@ -359,7 +359,7 @@ class LateralPlanner():
       self.laneless_mode_status = False
       self.laneless_mode_status_buffer = False
     elif self.laneless_mode == 2 and self.laneless_mode_status_buffer == True and self.lane_change_state == LaneChangeState.off:
-      d_path_xyz = self.path_xyz
+      d_path_xyz = self.LP.apply_path_offset(self.path_xyz)
       path_cost = np.clip(abs(self.path_xyz[0,1]/self.path_xyz_stds[0,1]), 0.5, 3.0) * self.path_cost
       # Heading cost is useful at low speed, otherwise end of plan can be off-heading
       heading_cost = interp(v_ego, [5.0, 10.0], [self.heading_cost, 0.0])

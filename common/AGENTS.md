@@ -6,7 +6,7 @@ Scope: `common/*`. Small directory, highest blast radius: every process imports 
 ## Overview
 
 This fork configures itself twice over. **op_params** (`common/op_params.py`) is a fork-native
-registry of **203 tuning knobs** with type/range validation, a change history and near-live reload,
+registry of **211 tuning knobs** with type/range validation, a change history and near-live reload,
 edited by the `opparams.py` TUI at the repo root. **Params** (`common/params.py` → Cython →
 `selfdrive/common/params.cc`) is upstream's persistent key→value store (one file per key under
 `/data/params/d`), shared by C++ and Python; app toggles live there. An op param can **write through**
@@ -17,7 +17,7 @@ docs is defined here.
 
 | File | Lines | Role |
 | --- | --- | --- |
-| `common/op_params.py` | 1038 | The tuning plane: `class Param` (:116), `class opParams` (:306), registry `self.fork_params` (:329-821, **203 entries**), history/import helpers. |
+| `common/op_params.py` | 1056 | The tuning plane: `class Param` (:116), `class opParams` (:306), registry `self.fork_params` (:329-791, **211 entries**), history/import helpers. |
 | `opparams.py` (repo root, 540 L) | — | The editor: `class opEdit` (`opparams.py:11`). `python3 opparams.py` = TUI, `--dump` = every key. Lives outside `common/`. |
 | `common/params.py` + `common/params_pyx.pyx` (+ `common/params_pxd.pxd`) | 24 / 118 | Thin Python re-export + CLI (`python3 -m common.params KEY [VAL]`), and the Cython `Params` binding: `ParamKeyType` (`PERSISTENT`, `CLEAR_ON_MANAGER_START`, `CLEAR_ON_PANDA_DISCONNECT`, `CLEAR_ON_IGNITION_ON` + `CLEAR_ON_IGNITION_OFF`, `ALL`, :12-19), `keys`, `UnknownKeyName`, `put_nonblocking`. |
 | `common/filter_simple.py` | 35 | `FirstOrderFilter` (+`SecondOrderFilter`) with `rate_up`/`rate_down`/`min_val`/`max_val` — used by the Volt port for HVB wattage and efficiency smoothing. |
@@ -54,11 +54,14 @@ Param(default, allowed_types=[], description=None, *, static=False, live=False, 
 - **Bridge to `Params`:** 15 params declare a non-empty `param_param`; `put_params` (:905) writes
   `/data/params/d/<KEY>` (`PARAM_PARAMS_DIR`, :32), `param_param_use_ord` writes the **index** in
   `allowed_vals`, `param_param_read_on_startup` pulls the `Params` value in at boot. All ten
-  `MET_00`…`MET_09` UI-measure params use it (`:751-769` → `MeasureSlot00`…`09`).
-- `self.fork_params` is grouped by `# --- section ---` comments; 109 of the 203 keys are
+  `MET_00`…`MET_09` UI-measure params use it (`:768-786` → `MeasureSlot00`…`09`).
+- `self.fork_params` is grouped by `# --- section ---` comments; 108 of the 211 keys are
   `TUNE_*`/`MADS_*`/`COAST*`/`VOLT*`. Prefix new knobs by subsystem (`TUNE_LAT_*` — see
-  `TUNE_LAT_type` :566, whose description documents the Volt default tune — `TUNE_LONG_*`, `MADS_*`,
-  `VTC_*`, `STOCK_VTC_*`, `TSC_*`, `MET_*`, `LP_*`, `MISC_*`).
+  `TUNE_LAT_type` :583, whose description documents the Volt default tune — `TUNE_LONG_*`, `MADS_*`,
+  `VTC_*`, `STOCK_VTC_*`, `TSC_*`, `MET_*`, `LP_*`, `MISC_*`). The 18 `LP_*` lane-position keys sit at
+  `:330`-`:332` (camera / path offsets) and `:522`-`:546`; the eight no-laneline lane-position knobs
+  (`LP_offset_ignore_laneline_prob` `:534` … `LP_auto_auto_ignore_laneline_prob` `:546`) all default to
+  today's behaviour and are documented in [`selfdrive/controls/lib/AGENTS.md`](../selfdrive/controls/lib/AGENTS.md) §5.1.
 - `common/op_params.py:74` `UI_DOT_H_PATH = '/data/openpilot/selfdrive/ui/ui.h'` is parsed by
   `parse_UIMeasure_enum` (:75, `try`/`except` → `[]`) into `UI_METRICS` (:93) and used as
   `allowed_vals` for `MET_00`…`MET_09` — **`selfdrive/ui/ui.h` is a parsed interface**, and the

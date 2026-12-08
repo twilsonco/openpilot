@@ -29,7 +29,7 @@ INDI controllers import `apply_toyota_steer_torque_limits` + `toyota.values.CarC
 `lead_mpc.py` | `DynamicFollow` (`lead_mpc.py:129`) + `LeadMpc` (`lead_mpc.py:301`); MADS lead-braking gate `lead_mpc.py:335`, `lead_mpc.py:401` |
 `long_mpc.py` · `fcw.py` · `limits_long_mpc.py` | `LongitudinalMpc` (`long_mpc.py:11`) cruise-only MPC ·
 `FCWChecker` (`fcw.py:10`, thresholds `fcw.py:6-7`) · `LimitsLongitudinalMpc` (`limits_long_mpc.py:11`) |
-`lane_planner.py` | `LaneOffset` (`lane_planner.py:76`) / `LanePlanner` (`lane_planner.py:511`): model lanelines + traffic → lane position |
+`lane_planner.py` | `LaneOffset` (`lane_planner.py:76`) / `LanePlanner` (`lane_planner.py:742`): model lanelines + traffic → lane position; the opt-in no-laneline position channel is `LaneOffset` `lane_planner.py:710-840` (§5.1) |
 `turn_speed_controller.py` | `TurnSpeedController` (`turn_speed_controller.py:40`): map-data turn speed limit (`_get_limit_from_map_data` `turn_speed_controller.py:120`) |
 `vision_turn_controller.py` | `VisionTurnController` (`vision_turn_controller.py:63`): model-path curvature → turn speed limit |
 `radar_helpers.py` | `Track` (`radar_helpers.py:17`) / `Cluster` (`radar_helpers.py:59`), `get_RadarState` (`radar_helpers.py:118`) — **root doc calls this "rader_helpers.py" (typo)** |
@@ -49,7 +49,7 @@ controllers selected by op-param (§5); `latcontrol.py` is the `LatControl` ABC 
 ## 3. `opParams` instantiation sites (18)
 
 Every module polls its own handle: `events.py:24` (global) · `drive_helpers.py:69` ·
-`lane_planner.py:97`+`:522` · all seven `latcontrol_*` (`latcontrol_torque.py:68`, `latcontrol_pid.py:36`,
+`lane_planner.py:101`+`:753` · all seven `latcontrol_*` (`latcontrol_torque.py:68`, `latcontrol_pid.py:36`,
 `latcontrol_indi.py:51`, `latcontrol_lqr.py:30`, `latcontrol_torque_indi.py:55`, `latcontrol_torque_lqr.py:35`) ·
 `lateral_planner.py:63` · `lead_mpc.py:188`+`:341` · `longcontrol.py:81` · `longitudinal_planner.py:127` ·
 `speed_limit_controller.py:195` · `turn_speed_controller.py:43` · `vision_turn_controller.py:66` ·
@@ -71,9 +71,9 @@ One-pedal regen paddle" (`events.py:1253-1255`), `madsOnePedalEnabled` (`:1284-1
 
 `controlsd` picks the controller class at `selfdrive/controls/controlsd.py:167-179`
 (`LatControlAngle`/`PID`/`INDI`/`LQR`/`Torque`/`TorqueINDI`/`TorqueLQR`) from `TUNE_LAT_type`
-(`common/op_params.py:566`, default `'torque'`), read in the car port at `selfdrive/car/gm/interface.py:527`.
-Lateral overrides are the `TUNE_LAT_*` / `TUNE_LAT_TRX_*` group (`common/op_params.py:554-590`), gated by
-`TUNE_LAT_do_override` (`:554`, default `False`); roll scale `:572`, NN FF `:576` (`Params` `EnableNNFF`).
+(`common/op_params.py:583`, default `'torque'`), read in the car port at `selfdrive/car/gm/interface.py:527`.
+Lateral overrides are the `TUNE_LAT_*` / `TUNE_LAT_TRX_*` group (`common/op_params.py:571-607`), gated by
+`TUNE_LAT_do_override` (`:571`, default `False`); roll scale `:589`, NN FF `:593` (`Params` `EnableNNFF`).
 
 `LatControlTorque.__init__` (`latcontrol_torque.py:66`): Volt gets full roll feed-forward —
 `ROLL_FF_CARS = [CAR.VOLT, CAR.VOLT18]` (`:19`) selects `self.roll_k = 1.0` vs `0.55` for other GM cars
@@ -85,7 +85,78 @@ the Volt-specific 1.0**. Feed-forward hooks: `get_steer_feedforward_function_tor
 
 `LateralPlanner` (`lateral_planner.py:51`) owns `LanePlanner` (`lateral_planner.py:55`) and blocks
 nudgeless lane changes in MADS (`:248-250`, flag refreshed `:131`). Lane position/traffic:
-`lane_planner.py:228`, `lane_planner.py:267`; traffic thresholds `XR_TD_*` (`common/op_params.py:548-550`).
+`do_auto_enable` (`lane_planner.py:241`), `update_traffic_info` (`lane_planner.py:341`); traffic thresholds
+`XR_TD_*` (`common/op_params.py:557-567`).
+
+### 5.1 Lane positioning without lane lines (opt-in, every default off)
+
+`LaneOffset` (`lane_planner.py:76`) carries a second offset channel for roads where the model sees no
+lane lines. All three legs are opt-in and every default reproduces the pre-existing behaviour exactly:
+with the flags off the channel is `0.0` and `get_d_path` (`lane_planner.py:892`) is bit-identical to the
+lane-line-only path (measured, `.probe/lanepos/p16_g4_flag_on.py`).
+
+| Leg | Opt-in param (`common/op_params.py`) | Code that replaces the lane-line proof |
+| --- | --- | --- |
+| manual left / centre / right with no lines | `LP_offset_ignore_laneline_prob` (`:534`) | `no_laneline_target()` (`lane_planner.py:772`), applied by `get_d_path` `lane_planner.py:940-942` weighted by `(LP_no_laneline_d_prob_threshold − d_prob) / threshold` |
+| driver-switched Auto Lane Position with no lines | `LP_auto_position_ignore_laneline_prob` (`:545`) | `no_laneline_mode()` (`lane_planner.py:710`) stands in for the `AUTO_MIN_LANELINE_PROB` (`:88`) tests in `update_lane_pos_auto` (`lane_planner.py:477`) |
+| traffic-driven (auto-auto) with no lines | `LP_auto_auto_ignore_laneline_prob` (`:546`) | `road_edges_confident()` (`lane_planner.py:757`) stands in for the "both lane lines visible" proof in `do_auto_enable_traffic` (`lane_planner.py:218`) |
+
+Envelope (`no_laneline_target` `lane_planner.py:772`, measured `.probe/lanepos/p17_g5_envelope.py`):
+the target is `LP_offset_no_laneline_m` (`:536`, default 0.35 m) in metres and the commanded position
+only supplies its sign, so the shift is never a function of `LP.lane_width` — the certainty weighted
+lane width that collapses to the speed fallback exactly when no lines are visible; clamped so
+`MIN_NO_LANELINE_EDGE_CLEARANCE_M = 0.5` (`:79`) still separates it from the road edge being
+approached, measured to the **closest point of the near field** (`LaneOffset._edge_width_front_left` /
+`_edge_width_front_right`, `lane_planner.py:310` - the minimum over `FRONT_HORIZON_POINTS = 10`, about
+1 s of the 33 point / 3.2 s trajectory) and the budget is `VEHICLE_HALF_WIDTH_M = 0.89` (`:83`) **plus**
+`MIN_NO_LANELINE_EDGE_CLEARANCE_M = 0.5`: clearance is measured to the path centre and a 1.78 m Volt
+reaches 0.89 m either side of it, so a 0.5 m centreline gap is 0.39 m of body clearance. Measured
+`.probe/lanepos/p24_real_message_fidelity.py` E1: an edge closing to 1.10 m inside the near field
+refuses the shift outright, a taper that only closes 2 s ahead allows 0.46 m and leaves exactly 0.50 m
+of body clearance at the front;
+refused when that edge carries no confidence (`:540` gate, `:542` std limit — `md.roadEdgeStds` is the
+only per-edge confidence ModelV2 publishes, `roadEdgeProbs` `cereal/log.capnp:1089` is this file's
+plan-side derivation of it, and `LaneOffset.update` tests radar presence with `sm.valid` because
+`cereal/messaging/__init__.py:136` `SubMaster` has no membership protocol, measured
+`.probe/lanepos/p24_real_message_fidelity.py`), and refused toward any side whose debounced
+radar state (`update_traffic_info` `lane_planner.py:341`) reports adjacent-lane traffic
+(`:544`). `update_no_laneline_offset` (`lane_planner.py:825`) ramps the applied value at `self.STEP`
+(`lane_planner.py:106`) per frame, because the target is not continuous (flag off, edge lost, vehicle
+appears ⇒ target 0) and un-ramped that is a 0.503 m single-frame path step. `get_d_path`
+(`lane_planner.py:892`) copies the incoming path — it used to rewrite the caller's array in place, which
+poisoned `LateralPlanner.path_xyz` for the laneless modes and double-applied `LP_path_offset_m`.
+
+Release: with no lines the radar reading is the position's only evidence, so it has to be the release
+too, three ways - no detection on that side for `AUTO_TRAFFIC_TIMEOUT_ONGOING` (5 s), that side failing
+to prove traffic for the same 5 s (`_left_traffic_no_proof_t`, seeded on the first no-laneline frame so a
+state inherited from lane line mode is not released by entering the mode itself), and `radarState`
+invalid for the same 5 s (`_radar_evidence_t`) - `SubMaster` keeps the last received tracks in `sm.data`
+when a service goes invalid, so `update_traffic_info` would otherwise keep classifying frozen targets
+and refreshing the state from them. Measured `.probe/lanepos/p24_real_message_fidelity.py` section D:
+released 4.95 s after `valid` went False and the applied offset ramped back to centre; an
+unbounded reading must be seen twice in a row before the auto-auto disengages (`_lane_unbounded_last`,
+`lane_planner.py:218`) because `road_edges_confident()` is recomputed every frame from far geometry and
+the DISENGAGE branch writes `AutoLanePositionActive` / `LanePosition`
+(`selfdrive/controls/lib/lateral_planner.py:167-171`), after which `AUTO_LANE_STATE_MIN_TIME` blocks
+re-engagement - the lane line proof is a wide band that cannot toggle in one frame, so the substitute
+needs the debounce the band gets for free. The third stale-proof case is a sustained curve:
+`update_traffic_info` returns early beyond `TRAFFIC_NEW_DETECT_STEER_CUTOFF`, freezing the debounced
+classification, so the release measures the age of the proof (`_left_traffic_no_proof_t`, advanced only
+on frames `update_traffic_info` actually evaluated, `_traffic_evaluated`) and does **not** require the
+frozen state to read `NONE` first. Measured p24 S1: at 12 deg of steering the position releases 4.95 s
+in and ramps to centre; with an edge confidence alternating frame to frame, the selection filter
+(`edge_room_ok` `lane_planner.py:725`, `EDGE_CONFIRM_FRAMES = 4`) keeps the position from being taken at
+all, where without it a taken position was yanked 189 times in 400 frames (p24 S3). Pre-existing and
+untouched: the DISENGAGE branch's `and ... or ... or` precedence from `a387378210` (2022) fires it on
+the default path, and `lane_planner.py:464` assigns `right_traffic` to `_left_traffic_last_seen`.
+inherited state is held across the transition, not dropped.
+
+Known limit, measured: the clamp measures clearance from `md.position.y` (the model path) while
+`get_d_path` applies the shift to the lane-blended path, so at `0 < d_prob <
+LP_no_laneline_d_prob_threshold` the displacement from the model path is the blend term plus the
+weighted shift (0.2499 m total at `d_prob` 0.25, `LP_offset` 0.16, lines at +/-1.85 m).
+`apply_path_offset` (`lane_planner.py:951`) measures from the path it shifts, so the full-shift case is
+exact; the partial blend case errs toward the lane, which is where the lane lines are.
 
 ## 6. Longitudinal chain (coasting, regen, MADS lead braking)
 
@@ -142,4 +213,14 @@ on 2025-06-20 (`9745f6d28f`, `91e5b42436`, `ff0bde3c50`), steer-hunting fixes `4
 python3 .probe/volt_scan.py --refs --strict selfdrive/controls/lib/AGENTS.md   # 0 bad citations
 python3 .probe/pathcheck.py selfdrive/controls/lib/AGENTS.md                   # 0 missing paths
 python3 .probe/volt_scan.py --hotspot selfdrive/controls/lib                    # refresh section 7
+
+# §5.1 lane positioning suite (python3.11: the only interpreter here with numpy; .probe is git-ignored)
+for p in p13_g1_baseline p14_f6_aliasing_baseline p16_g4_flag_on \
+         p17_g5_envelope p19_g6_leg_b p20_g7_leg_c p23_leg_b_release_timeline; do
+  python3.11 .probe/lanepos/$p.py > /tmp/lanepos_$p.txt 2>&1 || echo "FAIL $p"   # 0 FAIL lines
+done
+python3.11 .probe/lanepos/p15_param_registry.py --final   # RESULT: PASS (all 8 LP_* registered)
+# p13 pre-change baseline · p14 the get_d_path aliasing baseline · p15 the 8 knobs, defaults, ranges
+# p16 default-off byte-identity + offset per branch · p17 envelope (cap, clamp, radar veto, ramp)
+# p19 leg B + release · p20 leg C + with-lines parity · p23 release timing (5 s radar, 1.1 s evidence)
 ```

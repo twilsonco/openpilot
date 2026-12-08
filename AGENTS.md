@@ -39,7 +39,7 @@ Parameters are a public surface: drivers tune them, the UI renders them, other p
 parameter change lands **in the same commit** as the code that consumes it.
 
 * **New opParam (driver tuning).** Add a `Param(...)` entry to the `self.fork_params` registry
-  (`common/op_params.py:329`, ends `common/op_params.py:774`; 203 declarations) — key, default, allowed
+  (`common/op_params.py:329`, ends `common/op_params.py:791`; 211 declarations) — key, default, allowed
   types, description, `min_val`/`max_val`, `unit`, `live`/`static`, `is_common`, per the `Param` contract
   (`common/op_params.py:117-136`). Consume it through the per-file `opParams` facade and refresh it where
   the file already does (`selfdrive/car/gm/carstate.py:217`, `selfdrive/car/gm/carcontroller.py:90`). The
@@ -128,8 +128,9 @@ original version of this file but do not exist in the tree.
 | 2017 physics | `mass 1607 + STD_CARGO_KG`, `wheelbase 2.69`, `steerRatio 17.7`, `tire_stiffness_factor 0.469`, `centerToFront 0.45 * wheelbase` `selfdrive/car/gm/interface.py:356-362` |
 | Safety model | `SafetyModel.gm` = 4 `selfdrive/car/gm/interface.py:315`; `panda/board/safety.h:24`, registry `panda/board/safety.h:258` |
 | Fork-only driving features | MADS `selfdrive/controls/lib/mads/`, one-pedal `selfdrive/car/gm/carcontroller.py:216-245`, lead+1 follow distance `selfdrive/controls/lib/lead_mpc.py:400-450`, auto-hold `selfdrive/car/gm/carstate.py:109` + `selfdrive/car/gm/carcontroller.py:326` |
+| Lane position without lane lines | opt-in, off by default: `LP_offset_ignore_laneline_prob` `common/op_params.py:534` (manual), `LP_auto_position_ignore_laneline_prob` `common/op_params.py:545` (auto), `LP_auto_auto_ignore_laneline_prob` `common/op_params.py:546` (traffic-driven); cap `LP_offset_no_laneline_m` `common/op_params.py:536`, road-edge / radar envelope `LaneOffset.no_laneline_target` `selfdrive/controls/lib/lane_planner.py:674`; contract `selfdrive/controls/lib/AGENTS.md` §5.1 |
 | Force-Volt fingerprint | `FPVolt` → `FORCE_VOLT` `selfdrive/car/car_helpers.py:179`, applied `selfdrive/car/car_helpers.py:191-194` (forces `CAR.VOLT`, needs a restart); `RECHECK_CANDIDATES` `selfdrive/car/car_helpers.py:178` |
-| Parameter planes | 203 opParams `common/op_params.py:329-774`; 174 `Params` keys `selfdrive/common/params.cc:124` |
+| Parameter planes | 211 opParams `common/op_params.py:329-791`; 174 `Params` keys `selfdrive/common/params.cc:124` |
 
 ## Nested Documentation
 
