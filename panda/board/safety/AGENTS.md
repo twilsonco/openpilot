@@ -11,7 +11,7 @@ Each file is one **safety model**: the hooks panda runs on every CAN frame — w
 what values, and how the camera bus is forwarded. openpilot asks panda to install a model by number; for the
 Volt at `selfdrive/car/gm/interface.py:315` (`safetyModel = car.CarParams.SafetyModel.gm`). Bare-metal C pulled
 in by `panda/board/main.c`; registry `panda/board/safety.h:253`, `set_safety_hooks`
-`panda/board/safety.h:279`. **The one place a small change can remove a safety property** — the Volt behaviour
+`panda/board/safety.h:279`. **The one place a small change can remove a safety property** — the Volt behavior
 below (regen paddle → brake, `lateral_allowed`, forwarded stock ACC) is load-bearing for MADS and the
 regen/friction split. Model numbers `panda/board/safety.h:24` `SAFETY_GM 4U` / `panda/board/safety.h:35`
 `SAFETY_GM_ASCM 18U` mirror `cereal.car.CarParams.SafetyModel`; the registry entries are
@@ -104,7 +104,7 @@ expects; bus 2 → 0 (`:30-32`). Hooks `:37-43` = `nooutput_init` + `default_rx_
    steer, 1404 regen stay consistent). A new TX message needs a `GM_TX_MSGS` (`:75`) entry **and** a builder in
    `selfdrive/car/gm/gmcan.py`, or panda silently drops it.
 2. `lateral_allowed`, the `addr == 189` paddle rule and forwarded-ACC are fork features — removing one is a
-   behaviour change, not cleanup. Keep firmware limits ≥ the port's: tuning in Python, guardrails here.
+   behavior change, not cleanup. Keep firmware limits ≥ the port's: tuning in Python, guardrails here.
 
 ## Verify
 

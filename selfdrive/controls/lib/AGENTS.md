@@ -91,7 +91,7 @@ nudgeless lane changes in MADS (`:248-250`, flag refreshed `:131`). Lane positio
 ### 5.1 Lane positioning without lane lines (opt-in, every default off)
 
 `LaneOffset` (`lane_planner.py:76`) carries a second offset channel for roads where the model sees no
-lane lines. All three legs are opt-in and every default reproduces the pre-existing behaviour exactly:
+lane lines. All three legs are opt-in and every default reproduces the pre-existing behavior exactly:
 with the flags off the channel is `0.0` and `get_d_path` (`lane_planner.py:892`) is bit-identical to the
 lane-line-only path (measured, `.probe/lanepos/p16_g4_flag_on.py`).
 

@@ -11,7 +11,7 @@ Qt wraps the NanoVG canvas: `Window`/`NvgWindow` (`window.h:14`, `onroad.h:31`) 
 `widgets/` provides the reusable controls that the settings panels are built from. All of them read a
 **single global** `QUIState::ui_state` published by `selfdrive/ui/ui.cc`, and all of them write
 settings back through `Params().put…` — Qt never talks to controlsd directly. The one place the
-screen mutates driving behaviour is by flipping `Params` keys (`home.cc:203-223`).
+screen mutates driving behavior is by flipping `Params` keys (`home.cc:203-223`).
 
 ## File map
 
@@ -44,7 +44,7 @@ screen mutates driving behaviour is by flipping `Params` keys (`home.cc:203-223`
 
 ## Where the Volt shows up in Qt
 
-| Touch point | Citation | Behaviour |
+| Touch point | Citation | Behavior |
 | --- | --- | --- |
 | The only EV branch in this directory | `home.cc:125` `if (!QUIState::ui_state.scene.car_is_ev){` | Inside the measure-tap cycler: on a non-EV the EV-only `MeasureSlot` entries are skipped (plus the duplicate-metric de-dupe at `:126-137`), so on the Volt **every** EV metric is selectable. `car_is_ev` itself is set in `selfdrive/ui/ui.cc:365` / auto-latched at `:494-498`. |
 | Coasting tap target | `home.cc:203-210` | Tapping the max-speed area (`scene.maxspeed_touch_rect`, guarded by `one_pedal_fade <= 0.`) writes `Params().putBool("CoastingActive", …)` (`home.cc:208`). Read by `selfdrive/car/gm/carstate.py`. |

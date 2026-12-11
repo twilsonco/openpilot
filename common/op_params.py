@@ -531,7 +531,7 @@ class opParams:
       
       'LP_offset_factor_automatic': Param(0.8, float, 'This controls the offset distance of the left and right lane positions when automatic lane positioning is used. This is as a factor of the manual adjustable lane positioning offset, so the default of 0.8 means 80% of that offset (20% less offset) ', live=True, min_val=0.01, max_val=2.0),
       
-      'LP_offset_ignore_laneline_prob': Param(False, bool, 'Apply your manual lane position (left / centre / right of centre) even when the camera cannot see lane lines. Normally lane positioning needs at least one confident lane line, so with no lines the position has no effect on the planned path. With this enabled the position is applied to the model path instead, capped by the maximum no-laneline offset below, and only while the safety checks (road edges, adjacent lane radar) pass. Disabled = today\'s behaviour.', live=True),
+      'LP_offset_ignore_laneline_prob': Param(False, bool, 'Apply your manual lane position (left / centre / right of centre) even when the camera cannot see lane lines. Normally lane positioning needs at least one confident lane line, so with no lines the position has no effect on the planned path. With this enabled the position is applied to the model path instead, capped by the maximum no-laneline offset below, and only while the safety checks (road edges, adjacent lane radar) pass. Disabled = today\'s behavior.', live=True),
       
       'LP_offset_no_laneline_m': Param(0.35, float, 'Maximum offset in metres that lane positioning will apply when lane lines are not visible. With no lines there is no reliable lane width, so the commanded left/right position is capped to this value. Also limited by road edge clearance.', live=True, min_val=0.05, max_val=0.70, unit='meters'),
       
@@ -542,8 +542,8 @@ class opParams:
       'LP_offset_no_laneline_edge_std_max': Param(1.0, float, 'Maximum road edge standard deviation in metres that is trusted when applying a no-laneline lane position. Higher values accept less confident edge detections.', live=True, min_val=0.3, max_val=3.0, unit='meters'),
       
       'LP_offset_no_laneline_respect_radar': Param(True, bool, 'Never apply a no-laneline lane position toward a vehicle that radar sees in the adjacent lane (oncoming, moving, or stopped in that lane).', live=True),
-      'LP_auto_position_ignore_laneline_prob': Param(False, bool, 'Allow "Auto Lane Position" (the automatic left / centre / right selection) to activate when no lane lines are visible. Needs the no-laneline manual option above for the position to actually move the planned path. Disabled = today\'s behaviour.', live=True),
-      'LP_auto_auto_ignore_laneline_prob': Param(False, bool, 'Allow traffic driven lane positioning (moving away from oncoming traffic in the adjacent lane) to work when no lane lines are visible, using the road edges and radar in place of lane lines. Implies the auto lane position option above. Disabled = today\'s behaviour.', live=True),
+      'LP_auto_position_ignore_laneline_prob': Param(False, bool, 'Allow "Auto Lane Position" (the automatic left / centre / right selection) to activate when no lane lines are visible. Needs the no-laneline manual option above for the position to actually move the planned path. Disabled = today\'s behavior.', live=True),
+      'LP_auto_auto_ignore_laneline_prob': Param(False, bool, 'Allow traffic driven lane positioning (moving away from oncoming traffic in the adjacent lane) to work when no lane lines are visible, using the road edges and radar in place of lane lines. Implies the auto lane position option above. Disabled = today\'s behavior.', live=True),
       
       
       

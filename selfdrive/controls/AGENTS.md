@@ -16,7 +16,7 @@ machine, and publishes `controlsState`/`carState`/`carControl`/`carEvents`/`carP
 `controlsd` (`controlsd.py:131`) and in `radard` (`radard.py:545`). All three are `PythonProcess`
 entries in `selfdrive/manager/process_config.py` — `controlsd`
 (`selfdrive/manager/process_config.py:27`), `plannerd` (`selfdrive/manager/process_config.py:33`),
-`radard` (`selfdrive/manager/process_config.py:34`). Volt-specific behaviour reaches these files
+`radard` (`selfdrive/manager/process_config.py:34`). Volt-specific behavior reaches these files
 only through `CarParams`, `CarState.events`, op-params and `Params` keys.
 
 ## 2. Directory map
@@ -45,7 +45,7 @@ lateral controller by `lateralTuning.which()` — `LatControlTorque` (`:175`) is
 `step()` (`:1080`) = `data_sample` (`:562`) → `update_events` (`:287`) → `state_transition` (`:598`) →
 `state_control` (`:766`) → `publish_logs` (`:880`), paced by `Ratekeeper(100)` (`:284`).
 
-Volt-relevant behaviour:
+Volt-relevant behavior:
 
 - **MADS** (manual ADS, the Volt's no-openpilot-longitudinal mode): `MADSEnabled` /
   `MADSLeadBraking` / `AccelModeButton` are read at `controlsd.py:193-195` and re-read at 1 Hz
@@ -100,7 +100,7 @@ confident `leadOne` (`radard.py:517`); it publishes `radarState.leadOnePlus` (`r
 
 ## 6. Editing rules for this directory
 
-1. Do not add car-specific branches here. Per-car behaviour belongs in `selfdrive/car/gm/`
+1. Do not add car-specific branches here. Per-car behavior belongs in `selfdrive/car/gm/`
    (`CarParams`, events, feed-forward) or the op-param registry
    ([`common/AGENTS.md`](../../common/AGENTS.md)). Per-car paths that already exist: the `importlib`
    lookup (`radard.py:545`), the controller switch (`controlsd.py:166-179`),

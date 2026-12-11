@@ -61,7 +61,7 @@ Param(default, allowed_types=[], description=None, *, static=False, live=False, 
   `VTC_*`, `STOCK_VTC_*`, `TSC_*`, `MET_*`, `LP_*`, `MISC_*`). The 18 `LP_*` lane-position keys sit at
   `:330`-`:332` (camera / path offsets) and `:522`-`:546`; the eight no-laneline lane-position knobs
   (`LP_offset_ignore_laneline_prob` `:534` … `LP_auto_auto_ignore_laneline_prob` `:546`) all default to
-  today's behaviour and are documented in [`selfdrive/controls/lib/AGENTS.md`](../selfdrive/controls/lib/AGENTS.md) §5.1.
+  today's behavior and are documented in [`selfdrive/controls/lib/AGENTS.md`](../selfdrive/controls/lib/AGENTS.md) §5.1.
 - `common/op_params.py:74` `UI_DOT_H_PATH = '/data/openpilot/selfdrive/ui/ui.h'` is parsed by
   `parse_UIMeasure_enum` (:75, `try`/`except` → `[]`) into `UI_METRICS` (:93) and used as
   `allowed_vals` for `MET_00`…`MET_09` — **`selfdrive/ui/ui.h` is a parsed interface**, and the

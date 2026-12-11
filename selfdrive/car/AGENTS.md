@@ -43,7 +43,7 @@ by me; only `interfaces.py` was touched by anyone since 2023.
 
 - **Force-Volt (`FPVolt`).** `FORCE_VOLT = Params().get_bool("FPVolt")` (`car_helpers.py:179`) is read **once
   at import**; a non-Volt candidate is replaced by `CAR.VOLT` and the loop breaks (`car_helpers.py:191-194`).
-  It forces the **2017** string, never `CAR.VOLT18`, so 2018-only behaviour (`do_sng`,
+  It forces the **2017** string, never `CAR.VOLT18`, so 2018-only behavior (`do_sng`,
   `selfdrive/car/gm/carstate.py:92`) follows the 2017 path; real FP/VIN/FW data is dropped for selection but
   still reaches `get_params` (`car_helpers.py:211`). Needs a `controlsd` restart.
 - **Repeated fingerprinting.** `get_car` re-runs `fingerprint()` while `num_matches < num_matches_min`

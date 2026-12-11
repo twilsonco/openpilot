@@ -21,9 +21,9 @@ explains what and why, quoting the values/routes/files that changed.
 
 | Type | Used for |
 | --- | --- |
-| `feat` / `fix` | new behaviour / behaviour correction (incl. tuning that fixes a driving symptom) |
+| `feat` / `fix` | new behavior / behavior correction (incl. tuning that fixes a driving symptom) |
 | `docs` / `test` | documentation only, incl. these AGENTS.md files / tests only (`panda/tests/`, `common/tests/`, `tools/`) |
-| `refactor` / `perf` | no behaviour change (renames, extraction) / faster, no behaviour change |
+| `refactor` / `perf` | no behavior change (renames, extraction) / faster, no behavior change |
 | `chore` | repo plumbing: `.gitignore`, releases, submodule bumps (`chore(cereal): bump`) |
 | `build` / `ci` / `style` | SCons/toolchain, CI, formatting-only |
 | `revert` | name the reverted subject and its type/scope in the body |
@@ -60,7 +60,7 @@ parameter change lands **in the same commit** as the code that consumes it.
 * Any change to a file documented in a nested `AGENTS.md` ⇒ update that doc **in the same commit** and
   re-run its `## Verify` block; cited line numbers are part of the contract.
 * New/renamed/moved file or directory ⇒ update the nested doc's file map and, if top-level, this index.
-  Behaviour-contract changes (opParam keys, `Params` keys, CAN messages, event names, safety limits) ⇒
+  Behavior-contract changes (opParam keys, `Params` keys, CAN messages, event names, safety limits) ⇒
   the nested doc **and** the matching Volt Quick Facts row. Validate before committing:
 
   ```bash
