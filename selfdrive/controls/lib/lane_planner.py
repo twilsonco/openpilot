@@ -105,6 +105,9 @@ class LaneOffset:
     self.STEP_SLOW = self.OFFSET / self.DUR_SLOW * DT_MDL * LANE_WIDTH_DEFAULT
     self.AUTO_AUTO_USE_MAX_LANE_PROB = self._op_params.get('LP_auto_auto_use_max_lane_prob', force_update=True) # [bool] use max lane probability for auto auto lane position
     self.AUTO_MIN_LANELINE_PROB = self._op_params.get('LP_auto_auto_minimum_laneline_prob', force_update=True) # [unitless] minimum probability of a laneline being present for auto auto lane position to be enabled
+    self.MIN_LANELINE_PROB_MANUAL = self._op_params.get('LP_offset_min_laneline_prob', force_update=True) # [unitless] min laneline prob for the manual left/right position to affect the path; 0.0 = ignore laneline confidence, apply position directly to path
+    self.AUTO_POSITION_MIN_LANELINE_PROB = self._op_params.get('LP_auto_position_min_laneline_prob', force_update=True) # [unitless] min laneline prob for auto (traffic-based) position selection; 0.0 = select regardless of lanelines
+    self.NO_LANELINE_OFFSET_M = self._op_params.get('LP_offset_no_laneline_m', force_update=True) # [m] cap of the directly applied offset when a min prob param above is 0.0
     self.AUTO_ENABLE_TRAFFIC_MIN_SPEED = self._op_params.get('LP_auto_auto_minimum_speed_mph', force_update=True) * CV.MPH_TO_MS
     self.AUTO_TRAFFIC_TIMEOUT_ONCOMING = self._op_params.get('XR_TD_oncoming_timeout_s', force_update=True) # [s] amount of time auto lane position will be kept after last car is seen
     self.AUTO_TRAFFIC_TIMEOUT_ONGOING = self._op_params.get('XR_TD_ongoing_timeout_s', force_update=True) # [s] amount of time auto lane position will be kept after last car is seen
@@ -175,6 +178,9 @@ class LaneOffset:
     self.STEP_SLOW = self.OFFSET / self.DUR_SLOW * DT_MDL * LANE_WIDTH_DEFAULT
     self.AUTO_AUTO_USE_MAX_LANE_PROB = self._op_params.get('LP_auto_auto_use_max_lane_prob') # [bool] use max lane probability for auto auto lane position
     self.AUTO_MIN_LANELINE_PROB = self._op_params.get('LP_auto_auto_minimum_laneline_prob') # [unitless] minimum probability of a laneline being present for auto auto lane position to be enabled
+    self.MIN_LANELINE_PROB_MANUAL = self._op_params.get('LP_offset_min_laneline_prob') # [unitless] min laneline prob for the manual left/right position to affect the path; 0.0 = ignore laneline confidence, apply position directly to path
+    self.AUTO_POSITION_MIN_LANELINE_PROB = self._op_params.get('LP_auto_position_min_laneline_prob') # [unitless] min laneline prob for auto (traffic-based) position selection; 0.0 = select regardless of lanelines
+    self.NO_LANELINE_OFFSET_M = self._op_params.get('LP_offset_no_laneline_m') # [m] cap of the directly applied offset when a min prob param above is 0.0
     self.AUTO_ENABLE_TRAFFIC_MIN_SPEED = self._op_params.get('LP_auto_auto_minimum_speed_mph') * CV.MPH_TO_MS
     self.AUTO_TRAFFIC_TIMEOUT_ONCOMING = self._op_params.get('XR_TD_oncoming_timeout_s') # [s] amount of time auto lane position will be kept after last car is seen
     self.AUTO_TRAFFIC_TIMEOUT_ONGOING = self._op_params.get('XR_TD_ongoing_timeout_s') # [s] amount of time auto lane position will be kept after last car is seen
@@ -379,12 +385,12 @@ class LaneOffset:
     
     if self._left_traffic in [LANE_TRAFFIC.ONCOMING, LANE_TRAFFIC.ONGOING] \
         and self._right_traffic == LANE_TRAFFIC.NONE \
-        and self._lane_probs[2] >= self.AUTO_MIN_LANELINE_PROB:
+        and self._lane_probs[2] >= self.AUTO_POSITION_MIN_LANELINE_PROB:
       lane_pos_auto = -1.
       timeout_override = True
     elif self._right_traffic in [LANE_TRAFFIC.ONCOMING, LANE_TRAFFIC.ONGOING] \
         and self._left_traffic == LANE_TRAFFIC.NONE \
-        and self._lane_probs[1] >= self.AUTO_MIN_LANELINE_PROB:
+        and self._lane_probs[1] >= self.AUTO_POSITION_MIN_LANELINE_PROB:
       lane_pos_auto = 1.
       timeout_override = True
     if lane_pos_auto != 0. \
@@ -442,9 +448,11 @@ class LaneOffset:
           self._left_traffic = LANE_TRAFFIC.NONE
         else:
           if self._left_traffic == LANE_TRAFFIC.ONCOMING and \
+            self._lane_probs[1] >= self.AUTO_MIN_ADJACENT_LANELINE_PROB and \
             (md.laneLines[1].y[0] > -(0.5 + self.offset) or md.laneLines[1].y[0] < -(2.5 + self.offset)):
             self._left_traffic = LANE_TRAFFIC.NONE
           if self._right_traffic == LANE_TRAFFIC.ONCOMING and \
+            self._lane_probs[2] >= self.AUTO_MIN_ADJACENT_LANELINE_PROB and \
             (md.laneLines[2].y[0] < (0.5 + self.offset) or md.laneLines[2].y[0] > (2.5 + self.offset)):
             self._right_traffic = LANE_TRAFFIC.NONE 
           
@@ -524,6 +532,8 @@ class LanePlanner:
     self.lll_prob = 0.
     self.rll_prob = 0.
     self.d_prob = 0.
+    self.no_laneline_direct_offset = 0.
+    self._direct_offset_applied = False
 
     self.lll_std = 0.
     self.rll_std = 0.
@@ -538,6 +548,26 @@ class LanePlanner:
     self.camera_offset = self.op_params.get('LP_camera_offset_m')  # update camera offset
     self.path_offset = self.op_params.get('LP_path_offset_m')  # update camera offset
     offset = self.lane_offset.update(lane_pos, self.lane_width, auto_active=auto_lane_pos_active, md=md, sm=sm)
+
+    # Optionally apply the lane position independent of laneline confidence (LP_offset_min_laneline_prob /
+    # LP_auto_position_min_laneline_prob): min_prob == 0.0 skips the confidence weighting entirely and
+    # applies the position straight to the path (capped by LP_offset_no_laneline_m); otherwise the
+    # position is gated off below the threshold instead of being applied at a d_prob-weighted fraction.
+    self.no_laneline_direct_offset = 0.
+    self._direct_offset_applied = False
+    if abs(offset) > 1e-6:
+      min_prob = self.lane_offset.AUTO_POSITION_MIN_LANELINE_PROB if auto_lane_pos_active \
+        else self.lane_offset.MIN_LANELINE_PROB_MANUAL
+      if min_prob <= 0.:
+        self.no_laneline_direct_offset = clip(offset, -self.lane_offset.NO_LANELINE_OFFSET_M,
+                                              self.lane_offset.NO_LANELINE_OFFSET_M)
+        offset = 0.
+      else:
+        raw_d_prob = md.laneLineProbs[1] + md.laneLineProbs[2] - md.laneLineProbs[1] * md.laneLineProbs[2] \
+          if len(md.laneLineProbs) == 4 else 0.
+        if raw_d_prob < min_prob:
+          offset = 0.
+
     if len(md.laneLines) == 4 and len(md.laneLines[0].t) == TRAJECTORY_SIZE:
       self.ll_t = (np.array(md.laneLines[1].t) + np.array(md.laneLines[2].t))/2
       # left and right ll x is the same
@@ -597,4 +627,7 @@ class LanePlanner:
       path_xyz[:,1] = self.d_prob * lane_path_y_interp + (1.0 - self.d_prob) * path_xyz[:,1]
     else:
       cloudlog.warning("Lateral mpc - NaNs in laneline times, ignoring")
+    if not self._direct_offset_applied:
+      path_xyz[:, 1] -= self.no_laneline_direct_offset
+      self._direct_offset_applied = True
     return path_xyz

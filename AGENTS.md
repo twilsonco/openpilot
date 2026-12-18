@@ -128,8 +128,9 @@ original version of this file but do not exist in the tree.
 | 2017 physics | `mass 1607 + STD_CARGO_KG`, `wheelbase 2.69`, `steerRatio 17.7`, `tire_stiffness_factor 0.469`, `centerToFront 0.45 * wheelbase` `selfdrive/car/gm/interface.py:356-362` |
 | Safety model | `SafetyModel.gm` = 4 `selfdrive/car/gm/interface.py:315`; `panda/board/safety.h:24`, registry `panda/board/safety.h:258` |
 | Fork-only driving features | MADS `selfdrive/controls/lib/mads/`, one-pedal `selfdrive/car/gm/carcontroller.py:216-245`, lead+1 follow distance `selfdrive/controls/lib/lead_mpc.py:400-450`, auto-hold `selfdrive/car/gm/carstate.py:109` + `selfdrive/car/gm/carcontroller.py:326` |
+| Lane position without lane lines | opt-in thresholds: `LP_offset_min_laneline_prob` `common/op_params.py:533` (manual buttons), `LP_auto_position_min_laneline_prob` `common/op_params.py:534` (traffic-based auto position; replaces the hard 0.5 gates `selfdrive/controls/lib/lane_planner.py:388`/`:393`). `0.0` skips the confidence check entirely: the position is applied directly to the path (`selfdrive/controls/lib/lane_planner.py:552-569`, `:630-632`) capped by `LP_offset_no_laneline_m` `common/op_params.py:535`; contract `selfdrive/controls/lib/AGENTS.md` §5 |
 | Force-Volt fingerprint | `FPVolt` → `FORCE_VOLT` `selfdrive/car/car_helpers.py:179`, applied `selfdrive/car/car_helpers.py:191-194` (forces `CAR.VOLT`, needs a restart); `RECHECK_CANDIDATES` `selfdrive/car/car_helpers.py:178` |
-| Parameter planes | 203 opParams `common/op_params.py:329-774`; 174 `Params` keys `selfdrive/common/params.cc:124` |
+| Parameter planes | 206 opParams `common/op_params.py:329-777`; 174 `Params` keys `selfdrive/common/params.cc:124` |
 
 ## Nested Documentation
 
