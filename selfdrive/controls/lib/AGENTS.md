@@ -29,7 +29,7 @@ INDI controllers import `apply_toyota_steer_torque_limits` + `toyota.values.CarC
 `lead_mpc.py` | `DynamicFollow` (`lead_mpc.py:129`) + `LeadMpc` (`lead_mpc.py:301`); MADS lead-braking gate `lead_mpc.py:335`, `lead_mpc.py:401` |
 `long_mpc.py` · `fcw.py` · `limits_long_mpc.py` | `LongitudinalMpc` (`long_mpc.py:11`) cruise-only MPC ·
 `FCWChecker` (`fcw.py:10`, thresholds `fcw.py:6-7`) · `LimitsLongitudinalMpc` (`limits_long_mpc.py:11`) |
-`lane_planner.py` | `LaneOffset` (`lane_planner.py:76`) / `LanePlanner` (`lane_planner.py:511`): model lanelines + traffic → lane position |
+`lane_planner.py` | `LaneOffset` (`lane_planner.py:76`) / `LanePlanner` (`lane_planner.py:523`): model lanelines + traffic → lane position |
 `turn_speed_controller.py` | `TurnSpeedController` (`turn_speed_controller.py:40`): map-data turn speed limit (`_get_limit_from_map_data` `turn_speed_controller.py:120`) |
 `vision_turn_controller.py` | `VisionTurnController` (`vision_turn_controller.py:63`): model-path curvature → turn speed limit |
 `radar_helpers.py` | `Track` (`radar_helpers.py:17`) / `Cluster` (`radar_helpers.py:59`), `get_RadarState` (`radar_helpers.py:118`) — **root doc calls this "rader_helpers.py" (typo)** |
@@ -71,9 +71,9 @@ One-pedal regen paddle" (`events.py:1253-1255`), `madsOnePedalEnabled` (`:1284-1
 
 `controlsd` picks the controller class at `selfdrive/controls/controlsd.py:167-179`
 (`LatControlAngle`/`PID`/`INDI`/`LQR`/`Torque`/`TorqueINDI`/`TorqueLQR`) from `TUNE_LAT_type`
-(`common/op_params.py:566`, default `'torque'`), read in the car port at `selfdrive/car/gm/interface.py:527`.
-Lateral overrides are the `TUNE_LAT_*` / `TUNE_LAT_TRX_*` group (`common/op_params.py:554-590`), gated by
-`TUNE_LAT_do_override` (`:554`, default `False`); roll scale `:572`, NN FF `:576` (`Params` `EnableNNFF`).
+(`common/op_params.py:569`, default `'torque'`), read in the car port at `selfdrive/car/gm/interface.py:527`.
+Lateral overrides are the `TUNE_LAT_*` / `TUNE_LAT_TRX_*` group (`common/op_params.py:557-593`), gated by
+`TUNE_LAT_do_override` (`:557`, default `False`); roll scale `:575`, NN FF `:579` (`Params` `EnableNNFF`).
 
 `LatControlTorque.__init__` (`latcontrol_torque.py:66`): Volt gets full roll feed-forward —
 `ROLL_FF_CARS = [CAR.VOLT, CAR.VOLT18]` (`:19`) selects `self.roll_k = 1.0` vs `0.55` for other GM cars
@@ -85,7 +85,38 @@ the Volt-specific 1.0**. Feed-forward hooks: `get_steer_feedforward_function_tor
 
 `LateralPlanner` (`lateral_planner.py:51`) owns `LanePlanner` (`lateral_planner.py:55`) and blocks
 nudgeless lane changes in MADS (`:248-250`, flag refreshed `:131`). Lane position/traffic:
-`lane_planner.py:228`, `lane_planner.py:267`; traffic thresholds `XR_TD_*` (`common/op_params.py:548-550`).
+`lane_planner.py:228`, `lane_planner.py:267`; traffic thresholds `XR_TD_*` (`common/op_params.py:549-553`).
+
+**Lane positioning laneline-independence contract.** The commanded position offset is generated
+independent of lanelines (`LaneOffset.update` `lane_planner.py:421`); laneline confidence only gates
+*application*, controlled by two opt-in thresholds: `LP_offset_min_laneline_prob`
+(`common/op_params.py:533`, manual buttons) and `LP_auto_position_min_laneline_prob`
+(`common/op_params.py:534`, traffic-based auto position; replaces the hard 0.5 gates at
+`lane_planner.py:388`/`:393`). In `LanePlanner.parse_model` (`lane_planner.py:551`) the gate block
+(`lane_planner.py:556-575`): threshold > 0 → offset zeroed when raw `d_prob` (combined from the two
+current-lane `md.laneLineProbs` entries)
+is below the threshold; threshold == 0.0 → laneline-independent mode: at `d_prob >=
+LP_no_laneline_d_prob_threshold` (`common/op_params.py:536`, 0.5) the full commanded offset goes
+through the normal laneline blend (identical to baseline on healthy lines); below the split the
+position becomes `no_laneline_direct_offset = clip(offset, ±LP_offset_no_laneline_m)`
+(`common/op_params.py:535`, 0.35 m; the cap is clamped at read time to at most `LP_offset_maximum_m`
+and `LP_offset_maximum_m` × `LP_offset_factor_automatic`, `lane_planner.py:110`/`:185`) while lanelines
+keep steering unshifted; `get_d_path` adds the direct offset to the blended path once per frame
+(`lane_planner.py:639-641`, `_direct_offset_applied`
+idempotency flag — `get_d_path` may be called twice per frame from `lateral_planner.py:323`/`:329`). The ONCOMING-traffic geometry clear
+now requires that laneline to exist (`lane_planner.py:457`, `:461`, `>= AUTO_MIN_ADJACENT_LANELINE_PROB`
+0.15) so traffic states survive on lineless roads instead of being cleared against zero-filled
+`md.laneLines[].y`. Auto-auto engage/disengage (`do_auto_enable_traffic` `lane_planner.py:197`)
+requires laneline prob ≥ `LP_auto_auto_minimum_laneline_prob` **and a centered manual position**:
+ENGAGE is gated on `_manual_lane_pos == 0.` (`lane_planner.py:213`, recorded in `update()`
+`lane_planner.py:424`), so an active manual `Params` `LanePosition` (±1) blocks auto activation and
+re-arms at the next engage edge after the driver centers; DISENGAGE requires `_auto_is_active`
+(`lane_planner.py:216`), so a manual position is never wiped to center. On never-lined roads the driver
+enables auto position via `Params` `AutoLanePositionActive` (`lateral_planner.py:146`). Adjacent-traffic
+detection (`lane_planner.py:279`) keeps its own laneline logic (radar-only fallback classes ONCOMING/
+STOPPED work without lanelines; ONGOING still requires them). Probes: `.probe/lanepos3/test_matrix3.py`
+(13/13), manual-position gate `.probe/lanepos4/p3_verify_patched.py` (11/11), baseline comparison rig
+`.probe/lanepos3/harness3.py`.
 
 ## 6. Longitudinal chain (coasting, regen, MADS lead braking)
 
