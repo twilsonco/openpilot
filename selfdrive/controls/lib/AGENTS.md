@@ -29,7 +29,7 @@ INDI controllers import `apply_toyota_steer_torque_limits` + `toyota.values.CarC
 `lead_mpc.py` | `DynamicFollow` (`lead_mpc.py:129`) + `LeadMpc` (`lead_mpc.py:301`); MADS lead-braking gate `lead_mpc.py:335`, `lead_mpc.py:401` |
 `long_mpc.py` · `fcw.py` · `limits_long_mpc.py` | `LongitudinalMpc` (`long_mpc.py:11`) cruise-only MPC ·
 `FCWChecker` (`fcw.py:10`, thresholds `fcw.py:6-7`) · `LimitsLongitudinalMpc` (`limits_long_mpc.py:11`) |
-`lane_planner.py` | `LaneOffset` (`lane_planner.py:76`) / `LanePlanner` (`lane_planner.py:511`): model lanelines + traffic → lane position |
+`lane_planner.py` | `LaneOffset` (`lane_planner.py:76`) / `LanePlanner` (`lane_planner.py:523`): model lanelines + traffic → lane position |
 `turn_speed_controller.py` | `TurnSpeedController` (`turn_speed_controller.py:40`): map-data turn speed limit (`_get_limit_from_map_data` `turn_speed_controller.py:120`) |
 `vision_turn_controller.py` | `VisionTurnController` (`vision_turn_controller.py:63`): model-path curvature → turn speed limit |
 `radar_helpers.py` | `Track` (`radar_helpers.py:17`) / `Cluster` (`radar_helpers.py:59`), `get_RadarState` (`radar_helpers.py:118`) — **root doc calls this "rader_helpers.py" (typo)** |
@@ -88,21 +88,23 @@ nudgeless lane changes in MADS (`:248-250`, flag refreshed `:131`). Lane positio
 `lane_planner.py:228`, `lane_planner.py:267`; traffic thresholds `XR_TD_*` (`common/op_params.py:549-553`).
 
 **Lane positioning laneline-independence contract.** The commanded position offset is generated
-independent of lanelines (`LaneOffset.update` `lane_planner.py:417`); laneline confidence only gates
+independent of lanelines (`LaneOffset.update` `lane_planner.py:421`); laneline confidence only gates
 *application*, controlled by two opt-in thresholds: `LP_offset_min_laneline_prob`
 (`common/op_params.py:533`, manual buttons) and `LP_auto_position_min_laneline_prob`
 (`common/op_params.py:534`, traffic-based auto position; replaces the hard 0.5 gates at
-`lane_planner.py:388`/`:393`). In `LanePlanner.parse_model` (`lane_planner.py:549`) the gate block
-(`lane_planner.py:554-573`): threshold > 0 → offset zeroed when raw `d_prob` (combined from the two
+`lane_planner.py:388`/`:393`). In `LanePlanner.parse_model` (`lane_planner.py:551`) the gate block
+(`lane_planner.py:556-575`): threshold > 0 → offset zeroed when raw `d_prob` (combined from the two
 current-lane `md.laneLineProbs` entries)
 is below the threshold; threshold == 0.0 → laneline-independent mode: at `d_prob >=
 LP_no_laneline_d_prob_threshold` (`common/op_params.py:536`, 0.5) the full commanded offset goes
 through the normal laneline blend (identical to baseline on healthy lines); below the split the
 position becomes `no_laneline_direct_offset = clip(offset, ±LP_offset_no_laneline_m)`
-(`common/op_params.py:535`, 0.35 m) while lanelines keep steering unshifted; `get_d_path` adds the
-direct offset to the blended path once per frame (`lane_planner.py:634-636`, `_direct_offset_applied`
+(`common/op_params.py:535`, 0.35 m; the cap is clamped at read time to at most `LP_offset_maximum_m`
+and `LP_offset_maximum_m` × `LP_offset_factor_automatic`, `lane_planner.py:110`/`:185`) while lanelines
+keep steering unshifted; `get_d_path` adds the direct offset to the blended path once per frame
+(`lane_planner.py:636-637`, `_direct_offset_applied`
 idempotency flag — `get_d_path` may be called twice per frame from `lateral_planner.py:323`/`:329`). The ONCOMING-traffic geometry clear
-now requires that laneline to exist (`lane_planner.py:451`, `:455`, `>= AUTO_MIN_ADJACENT_LANELINE_PROB`
+now requires that laneline to exist (`lane_planner.py:455`, `:459`, `>= AUTO_MIN_ADJACENT_LANELINE_PROB`
 0.15) so traffic states survive on lineless roads instead of being cleared against zero-filled
 `md.laneLines[].y`. Auto-auto engage/disengage is unchanged (`do_auto_enable_traffic` `lane_planner.py:192`,
 still requires laneline prob ≥ `LP_auto_auto_minimum_laneline_prob`); on never-lined roads the driver

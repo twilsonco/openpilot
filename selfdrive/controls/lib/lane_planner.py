@@ -107,7 +107,8 @@ class LaneOffset:
     self.AUTO_MIN_LANELINE_PROB = self._op_params.get('LP_auto_auto_minimum_laneline_prob', force_update=True) # [unitless] minimum probability of a laneline being present for auto auto lane position to be enabled
     self.MIN_LANELINE_PROB_MANUAL = self._op_params.get('LP_offset_min_laneline_prob', force_update=True) # [unitless] min laneline prob for the manual left/right position to affect the path; 0.0 = ignore laneline confidence, apply position directly to path
     self.AUTO_POSITION_MIN_LANELINE_PROB = self._op_params.get('LP_auto_position_min_laneline_prob', force_update=True) # [unitless] min laneline prob for auto (traffic-based) position selection; 0.0 = select regardless of lanelines
-    self.NO_LANELINE_OFFSET_M = self._op_params.get('LP_offset_no_laneline_m', force_update=True) # [m] cap of the directly applied offset when a min prob param above is 0.0
+    self.NO_LANELINE_OFFSET_M = min(self._op_params.get('LP_offset_no_laneline_m', force_update=True),
+                                    self.OFFSET_MAX, self.OFFSET_MAX * self.AUTO_OFFSET_FACTOR) # [m] cap of the directly applied offset when a min prob param above is 0.0; never above the manual (LP_offset_maximum_m) or auto (x LP_offset_factor_automatic) offset cap
     self.NO_LANELINE_D_PROB_THRESHOLD = self._op_params.get('LP_no_laneline_d_prob_threshold', force_update=True) # [unitless] in laneline-independent mode (a min prob param is 0.0): at/above this raw laneline pair prob the full position goes through the laneline blend, below it the capped direct path offset is used
     self.AUTO_ENABLE_TRAFFIC_MIN_SPEED = self._op_params.get('LP_auto_auto_minimum_speed_mph', force_update=True) * CV.MPH_TO_MS
     self.AUTO_TRAFFIC_TIMEOUT_ONCOMING = self._op_params.get('XR_TD_oncoming_timeout_s', force_update=True) # [s] amount of time auto lane position will be kept after last car is seen
@@ -181,7 +182,8 @@ class LaneOffset:
     self.AUTO_MIN_LANELINE_PROB = self._op_params.get('LP_auto_auto_minimum_laneline_prob') # [unitless] minimum probability of a laneline being present for auto auto lane position to be enabled
     self.MIN_LANELINE_PROB_MANUAL = self._op_params.get('LP_offset_min_laneline_prob') # [unitless] min laneline prob for the manual left/right position to affect the path; 0.0 = ignore laneline confidence, apply position directly to path
     self.AUTO_POSITION_MIN_LANELINE_PROB = self._op_params.get('LP_auto_position_min_laneline_prob') # [unitless] min laneline prob for auto (traffic-based) position selection; 0.0 = select regardless of lanelines
-    self.NO_LANELINE_OFFSET_M = self._op_params.get('LP_offset_no_laneline_m') # [m] cap of the directly applied offset when a min prob param above is 0.0
+    self.NO_LANELINE_OFFSET_M = min(self._op_params.get('LP_offset_no_laneline_m'),
+                                    self.OFFSET_MAX, self.OFFSET_MAX * self.AUTO_OFFSET_FACTOR) # [m] cap of the directly applied offset when a min prob param above is 0.0; never above the manual (LP_offset_maximum_m) or auto (x LP_offset_factor_automatic) offset cap
     self.NO_LANELINE_D_PROB_THRESHOLD = self._op_params.get('LP_no_laneline_d_prob_threshold') # [unitless] in laneline-independent mode (a min prob param is 0.0): at/above this raw laneline pair prob the full position goes through the laneline blend, below it the capped direct path offset is used
     self.AUTO_ENABLE_TRAFFIC_MIN_SPEED = self._op_params.get('LP_auto_auto_minimum_speed_mph') * CV.MPH_TO_MS
     self.AUTO_TRAFFIC_TIMEOUT_ONCOMING = self._op_params.get('XR_TD_oncoming_timeout_s') # [s] amount of time auto lane position will be kept after last car is seen
