@@ -17,7 +17,7 @@ docs is defined here.
 
 | File | Lines | Role |
 | --- | --- | --- |
-| `common/op_params.py` | 1038 | The tuning plane: `class Param` (:116), `class opParams` (:306), registry `self.fork_params` (:329-821, **203 entries**), history/import helpers. |
+| `common/op_params.py` | 1038 | The tuning plane: `class Param` (:116), `class opParams` (:306), registry `self.fork_params` (:329-778, **207 entries**), history/import helpers. |
 | `opparams.py` (repo root, 540 L) | — | The editor: `class opEdit` (`opparams.py:11`). `python3 opparams.py` = TUI, `--dump` = every key. Lives outside `common/`. |
 | `common/params.py` + `common/params_pyx.pyx` (+ `common/params_pxd.pxd`) | 24 / 118 | Thin Python re-export + CLI (`python3 -m common.params KEY [VAL]`), and the Cython `Params` binding: `ParamKeyType` (`PERSISTENT`, `CLEAR_ON_MANAGER_START`, `CLEAR_ON_PANDA_DISCONNECT`, `CLEAR_ON_IGNITION_ON` + `CLEAR_ON_IGNITION_OFF`, `ALL`, :12-19), `keys`, `UnknownKeyName`, `put_nonblocking`. |
 | `common/filter_simple.py` | 35 | `FirstOrderFilter` (+`SecondOrderFilter`) with `rate_up`/`rate_down`/`min_val`/`max_val` — used by the Volt port for HVB wattage and efficiency smoothing. |
