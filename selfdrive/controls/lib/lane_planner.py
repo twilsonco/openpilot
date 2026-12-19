@@ -139,6 +139,7 @@ class LaneOffset:
     self._lat_curvature_pred = 0.
     self._lane_state_changed_last_t = 0.
     self._auto_auto_enabled = False
+    self._manual_lane_pos = 0.  # last manual LanePosition command (0 = center), gates auto engage
     self._v_ego_last = 0.
     
     self.offset_min = -self.OFFSET_MAX
@@ -208,13 +209,14 @@ class LaneOffset:
       or (self._lane_probs[2] < self.AUTO_MIN_LANELINE_PROB and self._rprob_last >= self.AUTO_MIN_LANELINE_PROB)))):  
       if not self._auto_is_active and v_ego_diff > 0. \
         and (self._left_traffic != LANE_TRAFFIC.NONE or self._right_traffic != LANE_TRAFFIC.NONE) \
-        and self._lane_probs[1] > self.AUTO_MIN_LANELINE_PROB and self._lane_probs[2] > self.AUTO_MIN_LANELINE_PROB:
+        and self._lane_probs[1] > self.AUTO_MIN_LANELINE_PROB and self._lane_probs[2] > self.AUTO_MIN_LANELINE_PROB \
+        and self._manual_lane_pos == 0.:
           ret = AUTO_AUTO_LANE_MODE.ENGAGE
           self._auto_auto_enabled = True
-      elif self._auto_is_active and self._auto_auto_enabled \
-        and (self._left_traffic == LANE_TRAFFIC.NONE and self._right_traffic == LANE_TRAFFIC.NONE) \
+      elif self._auto_is_active and ((self._auto_auto_enabled \
+        and (self._left_traffic == LANE_TRAFFIC.NONE and self._right_traffic == LANE_TRAFFIC.NONE)) \
           or v_ego_diff < 0. \
-          or (self._lane_probs[1] < self.AUTO_MIN_LANELINE_PROB and self._lane_probs[2] < self.AUTO_MIN_LANELINE_PROB):
+          or (self._lane_probs[1] < self.AUTO_MIN_LANELINE_PROB and self._lane_probs[2] < self.AUTO_MIN_LANELINE_PROB)):
             ret = AUTO_AUTO_LANE_MODE.DISENGAGE
             self._auto_auto_enabled = False
     return ret
@@ -419,6 +421,7 @@ class LaneOffset:
     return lane_pos_auto
     
   def update(self, lane_pos=0., lane_width=LANE_WIDTH_DEFAULT, auto_active=False, md=None, sm=None): # 0., 1., -1. = center, left, right
+    self._manual_lane_pos = lane_pos  # the mirror in lateral_planner only writes LanePosition while auto is active
     self._t = sec_since_boot()
     self.update_op_params()
     if sm is not None:

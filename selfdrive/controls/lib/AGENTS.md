@@ -102,16 +102,21 @@ position becomes `no_laneline_direct_offset = clip(offset, ±LP_offset_no_laneli
 (`common/op_params.py:535`, 0.35 m; the cap is clamped at read time to at most `LP_offset_maximum_m`
 and `LP_offset_maximum_m` × `LP_offset_factor_automatic`, `lane_planner.py:110`/`:185`) while lanelines
 keep steering unshifted; `get_d_path` adds the direct offset to the blended path once per frame
-(`lane_planner.py:636-637`, `_direct_offset_applied`
+(`lane_planner.py:639-641`, `_direct_offset_applied`
 idempotency flag — `get_d_path` may be called twice per frame from `lateral_planner.py:323`/`:329`). The ONCOMING-traffic geometry clear
-now requires that laneline to exist (`lane_planner.py:455`, `:459`, `>= AUTO_MIN_ADJACENT_LANELINE_PROB`
+now requires that laneline to exist (`lane_planner.py:457`, `:461`, `>= AUTO_MIN_ADJACENT_LANELINE_PROB`
 0.15) so traffic states survive on lineless roads instead of being cleared against zero-filled
-`md.laneLines[].y`. Auto-auto engage/disengage is unchanged (`do_auto_enable_traffic` `lane_planner.py:192`,
-still requires laneline prob ≥ `LP_auto_auto_minimum_laneline_prob`); on never-lined roads the driver
+`md.laneLines[].y`. Auto-auto engage/disengage (`do_auto_enable_traffic` `lane_planner.py:197`)
+requires laneline prob ≥ `LP_auto_auto_minimum_laneline_prob` **and a centered manual position**:
+ENGAGE is gated on `_manual_lane_pos == 0.` (`lane_planner.py:213`, recorded in `update()`
+`lane_planner.py:424`), so an active manual `Params` `LanePosition` (±1) blocks auto activation and
+re-arms at the next engage edge after the driver centers; DISENGAGE requires `_auto_is_active`
+(`lane_planner.py:216`), so a manual position is never wiped to center. On never-lined roads the driver
 enables auto position via `Params` `AutoLanePositionActive` (`lateral_planner.py:146`). Adjacent-traffic
-detection (`lane_planner.py:267`) keeps its own laneline logic (radar-only fallback classes ONCOMING/
+detection (`lane_planner.py:279`) keeps its own laneline logic (radar-only fallback classes ONCOMING/
 STOPPED work without lanelines; ONGOING still requires them). Probes: `.probe/lanepos3/test_matrix3.py`
-(13/13), baseline comparison rig `.probe/lanepos3/harness3.py`.
+(13/13), manual-position gate `.probe/lanepos4/p3_verify_patched.py` (11/11), baseline comparison rig
+`.probe/lanepos3/harness3.py`.
 
 ## 6. Longitudinal chain (coasting, regen, MADS lead braking)
 
