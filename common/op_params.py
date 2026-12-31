@@ -485,6 +485,8 @@ class opParams:
       
       'MADS_OP_double_press_time_s': Param(0.7, float, 'Adjust how quickly you must double-press the regen paddle to toggle one-pedal mode', min_val=0.1, max_val=2.0, unit='seconds'),
       
+      'MADS_lead_braking_min_lead_dist_m': Param(15.0, float, 'When a lead is closer than this distance and MADS lead braking is enabled, MADS lead braking stays active and the requested deceleration is floored at the one-pedal one-time-stop decel value, instead of releasing when the plan acceleration flattens near a close lead. Set to 0.0 to disable.', min_val=0.0, max_val=100.0, unit='meters'),
+      
       #####
       
       'CB_VTSC_accel_rate_limit': Param(1.0, float, 'The vision turn controller output acceleration is rate-limited so that when you exit a curve, acceleration resumes smoothly. Increase/decrease for faster/slower ramping.', live=True, min_val=0.1, max_val=10.0, unit="m/s²/s"),

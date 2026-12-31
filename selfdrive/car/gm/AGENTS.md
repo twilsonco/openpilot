@@ -107,6 +107,8 @@ outside the ceilings enforced in `panda/board/safety/safety_gm.h`.
   `OPParamsLateralOverride` (`interface.py:525`), `ExtendedRadar` (`radar_interface.py:70`).
 - op_params (registry `common/op_params.py`, editor `opparams.py`):
   `MADS_OP_*` (one-pedal decel/rate limits — `carcontroller.py:98`),
+  `MADS_lead_braking_min_lead_dist_m` (lead-closer-than-X force of MADS lead braking with one-time-stop
+  decel floor — `carcontroller.py:172`),
   `MISC_coasting_speed_over`, `MET_power_meter_smoothing_factor`,
   `TUNE_LONG_gas_overlap_cutoff` (→ global `GAS_PRESSED_THRESHOLD`, `carstate.py:29`),
   `TUNE_LAT_min_steer_speed_mph` (`carcontroller.py:61`), `TUNE_LAT_type` and the `TUNE_LAT_*`

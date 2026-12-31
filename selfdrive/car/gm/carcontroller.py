@@ -59,6 +59,7 @@ class CarController():
     self.override_long_tune = self._op_params.get('TUNE_LONG_do_override', force_update=True)
     self.override_lat_tune = self._op_params.get('TUNE_LAT_do_override', force_update=True)
     self.min_steer_speed = self._op_params.get('TUNE_LAT_min_steer_speed_mph', force_update=True) * CV.MPH_TO_MS
+    self.mads_lead_braking_min_lead_dist_m = self._op_params.get('MADS_lead_braking_min_lead_dist_m', force_update=True)
 
     self.packer_pt = CANPacker(DBC[CP.carFingerprint]['pt'])
     self.packer_obj = CANPacker(DBC[CP.carFingerprint]['radar'])
@@ -110,6 +111,7 @@ class CarController():
       self.one_pedal_pid._k_p = [bp, self._op_params.get('TUNE_LONG_kp')]
       self.one_pedal_pid._k_i = [bp, self._op_params.get('TUNE_LONG_ki')]
       self.one_pedal_pid._k_d = [bp, self._op_params.get('TUNE_LONG_kd')]
+    self.mads_lead_braking_min_lead_dist_m = self._op_params.get('MADS_lead_braking_min_lead_dist_m')
     
     
   def update(self, enabled, CS, frame, actuators,
@@ -162,13 +164,22 @@ class CarController():
           self.threshold_accel = self.params.update_gas_brake_threshold(one_pedal_speed, CS.engineRPM > 0)
         else:
           self.threshold_accel = self.params.update_gas_brake_threshold(CS.out.vEgo, CS.engineRPM > 0)
+        # Distance-forced MADS lead braking: while a lead is closer than the adjustable cutoff, keep
+        # MADS lead braking active and floor the requested deceleration at the one-pedal one-time-stop
+        # decel value, so we don't "give up" when the plan accel flattens near a close lead.
+        mads_lead_braking_dist_override = CS.MADS_lead_braking_enabled and not enabled \
+            and self.mads_lead_braking_min_lead_dist_m > 0.0 \
+            and 0.0 < CS.coasting_lead_d < self.mads_lead_braking_min_lead_dist_m \
+            and CS.coasting_long_plan in BRAKE_SOURCES
+        if mads_lead_braking_dist_override:
+          brake_accel = min(brake_accel, interp(CS.out.vEgo, ONE_PEDAL_MODE_DECEL_BP, ONE_PEDAL_MODE_ONE_TIME_DECEL_V))
         self.apply_gas = interp(actuators.accelPitchCompensated, P.GAS_LOOKUP_BP, P.GAS_LOOKUP_V)
         no_pitch_apply_gas = interp(actuators.accel, P.GAS_LOOKUP_BP, P.GAS_LOOKUP_V)
         self.apply_brake_out = interp(brake_accel, P.BRAKE_LOOKUP_BP, P.BRAKE_LOOKUP_V)
         self.apply_brake_in = round(int(self.apply_brake_out))
         
         
-        CS.MADS_lead_braking_active = CS.MADS_lead_braking_enabled and not enabled and CS.coasting_lead_d > 0.0 and actuators.accel < -0.1 and CS.coasting_long_plan in BRAKE_SOURCES
+        CS.MADS_lead_braking_active = CS.MADS_lead_braking_enabled and not enabled and CS.coasting_lead_d > 0.0 and (actuators.accel < -0.1 or mads_lead_braking_dist_override) and CS.coasting_long_plan in BRAKE_SOURCES
         
         v_rel = CS.coasting_lead_v - CS.vEgo
         ttc = min(-CS.coasting_lead_d / v_rel if (CS.coasting_lead_d > 0. and v_rel < 0.) else 100.,100.)
