@@ -260,30 +260,9 @@ class CarController():
           if CS.MADS_lead_braking_active:
             self.lead_accel_last_t = t
         
-        if enabled:
-          if CS.coasting_enabled and lead_long_brake_lockout_factor < 1.0 \
-              and not CS.slippery_roads_active and not CS.low_visibility_active:
-            if CS.coasting_long_plan in COAST_SOURCES and (self.apply_gas < P.ZERO_GAS or self.apply_brake_out > 0.0):
-              check_speed_ms = (CS.speed_limit if CS.speed_limit_active and CS.speed_limit < CS.v_cruise_kph else CS.v_cruise_kph) * CV.KPH_TO_MS
-              if self.apply_brake_out > 0.0:
-                coasting_over_speed_vEgo_BP = [
-                  interp(CS.vEgo, CS.coasting_over_speed_vEgo_BP_BP, CS.coasting_over_speed_vEgo_BP[0]),
-                  interp(CS.vEgo, CS.coasting_over_speed_vEgo_BP_BP, CS.coasting_over_speed_vEgo_BP[1])
-                ]
-                over_speed_factor = interp(CS.vEgo / check_speed_ms, coasting_over_speed_vEgo_BP, [0., 1.]) if (check_speed_ms > 0. and CS.coasting_brake_over_speed_enabled) else 0.
-                over_speed_brake = self.apply_brake_out * over_speed_factor
-                self.apply_brake_out = max([self.apply_brake_out * lead_long_brake_lockout_factor, over_speed_brake])
-              if self.apply_gas < P.ZERO_GAS and lead_long_gas_lockout_factor < 1.0:
-                coasting_over_speed_vEgo_BP = [
-                  interp(CS.vEgo, CS.coasting_over_speed_vEgo_BP_BP, CS.coasting_over_speed_regen_vEgo_BP[0]),
-                  interp(CS.vEgo, CS.coasting_over_speed_vEgo_BP_BP, CS.coasting_over_speed_regen_vEgo_BP[1])
-                ]
-                over_speed_factor = interp(CS.vEgo / check_speed_ms, coasting_over_speed_vEgo_BP, [0.0, 1.0]) if (check_speed_ms > 0 and CS.coasting_brake_over_speed_enabled) else 0.
-                coast_apply_gas = int(round(float(P.ZERO_GAS) - over_speed_factor * (P.ZERO_GAS - self.apply_gas)))
-                self.apply_gas = self.apply_gas * lead_long_gas_lockout_factor + coast_apply_gas * (1.0 - lead_long_gas_lockout_factor)
-          elif CS.no_friction_braking and lead_long_brake_lockout_factor < 1.0:
-            if CS.coasting_long_plan in COAST_SOURCES and self.apply_brake_out > 0.0:
-              self.apply_brake_out *= lead_long_brake_lockout_factor
+        if enabled and CS.no_friction_braking and lead_long_brake_lockout_factor < 1.0:
+          if CS.coasting_long_plan in COAST_SOURCES and self.apply_brake_out > 0.0:
+            self.apply_brake_out *= lead_long_brake_lockout_factor
         self.apply_gas = int(round(self.apply_gas))
         self.apply_brake_out = int(round(self.apply_brake_out))
     

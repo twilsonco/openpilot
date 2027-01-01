@@ -134,13 +134,7 @@ class CarState(CarStateBase):
     self.coasting_allowed = self._params.get_bool("Coasting")
     self.coasting_enabled = self.coasting_allowed and self._params.get_bool("CoastingActive")
     self.coasting_dl_enabled = self.is_ev and self._params.get_bool("CoastingDL")
-    self.coasting_enabled_last = self.coasting_enabled
     self.no_friction_braking = self._params.get_bool("RegenBraking")
-    self.coasting_brake_over_speed_enabled = self._params.get_bool("CoastingBrakeOverSpeed")
-    base_BP = self._op_params.get('MISC_coasting_speed_over', force_update=True)
-    self.coasting_over_speed_vEgo_BP = [[i + 0.1 for i in base_BP], [i + 0.15 for i in base_BP]]
-    self.coasting_over_speed_regen_vEgo_BP = [base_BP, [i + 0.05 for i in base_BP]]
-    self.coasting_over_speed_vEgo_BP_BP = [i * CV.MPH_TO_MS for i in [20., 80.]]
     self.coasting_long_plan = ""
     self.coasting_lead_d = -1. # [m] lead distance. -1. if no lead
     self.coasting_lead_v = -1.
@@ -219,10 +213,6 @@ class CarState(CarStateBase):
     self.REGEN_PADDLE_STOP_SPEED = self._op_params.get('MADS_OP_one_time_stop_threshold_mph') * CV.MPH_TO_MS
     self.REGEN_PADDLE_STOP_PRESS_TIME = self._op_params.get('MADS_OP_one_time_stop_hold_s')
     
-    base_BP = self._op_params.get('MISC_coasting_speed_over')
-    self.coasting_over_speed_vEgo_BP = [[i + 0.1 for i in base_BP], [i + 0.15 for i in base_BP]]
-    self.coasting_over_speed_regen_vEgo_BP = [base_BP, [i + 0.05 for i in base_BP]]
-    
     self.hvb_wattage.update_alpha(self._op_params.get('MET_power_meter_smoothing_factor'))
     self.one_pedal_mode_regen_paddle_double_press_time = self._op_params.get('MADS_OP_double_press_time_s')
     self.one_pedal_mode_max_toggle_speed = self._op_params.get('MADS_OP_one_pedal_max_toggle_speed_mph') * CV.MPH_TO_MS
@@ -288,7 +278,6 @@ class CarState(CarStateBase):
     else:
       self.standstill_time_since_t += DT_CTRL
 
-    self.coasting_enabled_last = self.coasting_enabled
     if t - self.params_check_last_t >= self.params_check_freq:
       self.params_check_last_t = t
       self.reboot_in_N_seconds = int(self._params.get("OPParamsRebootInNSeconds", encoding="utf8"))
@@ -561,16 +550,10 @@ class CarState(CarStateBase):
           if not self.coasting_enabled:
             put_nonblocking("CoastingActive", "1")
           self.coasting_enabled = True
-        elif self.gear_shifter_ev == GEAR_SHIFTER2.LOW and (self.vEgo <= 1.0 + self.v_cruise_kph * CV.KPH_TO_MS or self.no_friction_braking):
+        elif self.gear_shifter_ev == GEAR_SHIFTER2.LOW:
           if self.coasting_enabled:
             put_nonblocking("CoastingActive", "0")
           self.coasting_enabled = False
-      else:
-        if self.coasting_enabled != self.coasting_enabled_last:
-          if not self.coasting_enabled and self.vEgo > self.v_cruise_kph * CV.KPH_TO_MS and not self.no_friction_braking:
-            # prevent disable of coasting if over set speed and friction brakes not disabled.
-            put_nonblocking("CoastingActive", "1")
-            self.coasting_enabled = True
     else:
       self.coasting_enabled = False
       
