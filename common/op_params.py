@@ -333,7 +333,7 @@ class opParams:
       
       'MISC_set_speed_offset_mph': Param(3, int, 'When adjusting 5mph at a time, this offset will be added to the result, so if set to 3mph, then your set speed will always be 3mph over the closest 5, so 10+3, 15+3, 20+3 = 13, 18, 23mph instead of 10, 15, 20', min_val=1, max_val=4, is_common=True, unit='mph'),
       
-      'MISC_coasting_speed_over': Param([0.2, 0.1], [list, float], 'When over-speed coasting is enabled along with the 15% cap, use this to adjust the actual cap used at low and high speeds (20 and 80mph). (0.2 corresponds to 20% over the set speed)', min_val=0.01, max_val=0.5),
+      'MISC_coasting_speed_over': Param([0.2, 0.1], [list, float], 'Over-speed coasting cap: extra fraction of the set speed allowed above it before the upper cruise planner brakes back. Interpolated between 20 and 80mph (0.2 corresponds to 20% over the set speed)', min_val=0.01, max_val=0.5),
       
       'MISC_car_12v_pause_charging_v': Param(11.0, float, 'Lower voltage threshold for your car\'s 12v system, below which the device will shutdown (well, stop charging, but there\'s no battery in the C2 or C3, so it shuts down)', min_val=0, max_val=10000, unit='volts'),
       

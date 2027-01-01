@@ -120,16 +120,28 @@ STOPPED work without lanelines; ONGOING still requires them). Probes: `.probe/la
 
 ## 6. Longitudinal chain (coasting, regen, MADS lead braking)
 
-`Planner.__init__` (`longitudinal_planner.py:89`) builds three `LeadMpc` instances
-(`longitudinal_planner.py:92-94`) plus `VisionTurnController` (`:121`), `SpeedLimitController`
-(`:122`) and `TurnSpeedController` (`:124`). Cruise accel limits are mode-indexed — ECO / normal
-/ FOLLOWING / SPORT (`_A_CRUISE_MIN_V*` `:41-45`, `_A_CRUISE_MAX_V*` `:49-53`,
-`_A_CRUISE_HIGHER_ACCEL_INDEX` `:57`) via `calc_cruise_accel_limits` (`:63`).
+`Planner.__init__` (`longitudinal_planner.py:92`) builds three `LeadMpc` instances
+(`longitudinal_planner.py:96-98`) plus `VisionTurnController` (`:126`), `SpeedLimitController`
+(`:127`) and `TurnSpeedController` (`:129`). Cruise accel limits are mode-indexed — ECO / normal
+/ FOLLOWING / SPORT (`_A_CRUISE_MIN_V*` `:45-48`, `_A_CRUISE_MAX_V*` `:53-56`,
+`_A_CRUISE_HIGHER_ACCEL_INDEX` `:61`) via `calc_cruise_accel_limits` (`:67`).
 
-Volt-relevant state: `MADS_enabled` / `MADSLeadBraking` params (`longitudinal_planner.py:131-132`,
-re-read `:217`); coasting lead tracking in `coasting_lead_d`/`_v`/`_a` (`:134-135`, set `:185-195`,
-published `:345-346`); and the MADS lead-braking gate that keeps a lead tracked while openpilot
-longitudinal is off (`:245`, `:259`, `:296` → `lead_mpc.py:401`).
+Volt-relevant state: `MADS_enabled` / `MADSLeadBraking` params (`longitudinal_planner.py:136-137`,
+re-read `:239-240`); coasting lead tracking in `coasting_lead_d`/`_v`/`_a` (`:142-143`, set `:206-216`,
+published `:389-390`); and the MADS lead-braking gate that keeps a lead tracked while openpilot
+longitudinal is off (`:278`, `:292`, `:329` → `lead_mpc.py:401`).
+
+**Over-speed coasting (planner-level dual MPC).** When `carState.coastingActive` (set by
+`selfdrive/car/gm/carstate.py:547-560`), the cruise plan is split in two `LongitudinalMpc`s:
+`mpcs['cruise']` targets `v_cruise` with limits clamped to `a ≥ 0` and `mpcs['cruise_over']` targets
+`v_cruise * (1 + interp(v, COAST_MARGIN_BP, MISC_coasting_speed_over))` with limits clamped to
+`a ≤ 0` (band math `:185-191`, limit split `:262-273`, run-loop gate `:338-346`). Below set speed
+the lower planner accelerates; inside the band both saturate at `a ≈ 0` (pure coasting); above the
+cap the upper planner brakes back to it when `CoastingBrakeOverSpeed` is on (`:342`), otherwise pure
+coasting continues. While coasting, the speed-limit controller is excluded from the custom-MPC
+target pick (`mpc_solutions` `:452`, `:466`) so limit deceleration is suppressed while turns keep
+full authority; lead plans win via the usual min-accel pick. Both cruise MPCs reset on toggle edges
+(`:189-191`); degenerate limit ranges are guarded (`:266-270`).
 
 `LongControl` (`longcontrol.py:78`): `BRAKE_SOURCES` (`:12`), MADS lead-braking pass-through (`:164`),
 **Volt gear gate** — pid skipped when `CS.gearShifter not in ['drive','low']` (`:175`) — and the GM gas

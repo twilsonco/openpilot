@@ -31,7 +31,11 @@ BRAKE_SOURCES = {'lead0',
                  'lead2',
                  'lead0p1'}
 COAST_SOURCES = {'cruise',
+                 'cruise_over',
                  'limit'}
+# Speed axis [m/s] over which MISC_coasting_speed_over (fraction of set speed) is interpolated
+# to get the coast band width above the cruise set speed.
+COAST_MARGIN_BP = [i * CV.MPH_TO_MS for i in (20., 80.)]
 
 LON_MPC_STEP = 0.2  # first step is 0.2s
 AWARENESS_DECEL = -0.2     # car smoothly decel at .2m/s^2 when user is distracted
@@ -93,6 +97,7 @@ class Planner():
     self.mpcs['lead1'] = LeadMpc(1)
     self.mpcs['lead0p1'] = LeadMpc(2)
     self.mpcs['cruise'] = LongitudinalMpc()
+    self.mpcs['cruise_over'] = LongitudinalMpc()
     self.mpcs['custom'] = LimitsLongitudinalMpc()
     
     self.mpcs['lead0p1'].stopping_distance_offset = LEAD_ONE_PLUS_STOPPING_DISTANCE_BUFFER
@@ -130,6 +135,9 @@ class Planner():
     
     self.MADS_enabled = Params().get_bool("MADSEnabled")
     self.MADS_lead_braking_enabled = self.MADS_enabled and self._params.get_bool("MADSLeadBraking")
+    self.coasting_brake_over_speed = self._params.get_bool("CoastingBrakeOverSpeed")
+    self.coasting_active_last = False
+    self.cruise_over_enabled = False
     self.accel_mode = int(self._params.get("AccelMode", encoding="utf8"))  # 0 = normal, 1 = sport; 2 = eco
     self.coasting_lead_d = -1. # [m] lead distance. -1. if no lead
     self.coasting_lead_v = -10. # lead "absolute"" velocity
@@ -147,6 +155,7 @@ class Planner():
       self._op_params.get('AP_eco_accel_factor')
     ]
     self.accel_profile_following_factor = self._op_params.get('AP_following_accel_factor')
+    self.coasting_margin_v = self._op_params.get('MISC_coasting_speed_over')
     
     LEAD_ONE_PLUS_TR_BUFFER = self._op_params.get('FP_lead_tailgate_buffer_s')
     self.lead_0_plus_tr_buffer_alpha_slow = self._op_params.get('FP_L1P_smoothing_down')
@@ -168,6 +177,18 @@ class Planner():
     v_cruise_kph = sm['controlsState'].vCruise
     v_cruise_kph = min(v_cruise_kph, V_CRUISE_MAX)
     v_cruise = v_cruise_kph * CV.KPH_TO_MS
+
+    # Over-speed coasting: dual cruise planners. Lower planner targets v_cruise with a >= 0,
+    # upper planner targets v_cruise * (1 + margin) with a <= 0. Below set speed we accelerate
+    # normally, inside the band both saturate at a ~ 0 (pure coasting), above the band the
+    # upper planner brakes back to v_cruise * (1 + margin).
+    coasting_active = sm['carState'].coastingActive
+    coast_margin = interp(v_ego, COAST_MARGIN_BP, self.coasting_margin_v)
+    v_cruise_over = v_cruise * (1.0 + coast_margin)
+    if coasting_active != self.coasting_active_last:
+      self.coasting_active_last = coasting_active
+      self.mpcs['cruise'].reset_mpc()
+      self.mpcs['cruise_over'].reset_mpc()
 
     long_control_state = sm['controlsState'].longControlState
     force_slow_decel = sm['controlsState'].forceDecel
@@ -209,12 +230,14 @@ class Planner():
     self.v_desired = max(0.0, self.v_desired)
 
     # Get acceleration and active solutions for custom long mpc.
-    a_mpc, active_mpc, c_source = self.mpc_solutions(enabled, self.v_desired, self.a_desired, v_cruise, sm)
+    a_mpc, active_mpc, c_source = self.mpc_solutions(enabled, self.v_desired, self.a_desired, v_cruise, sm,
+                                                     suppress_speed_limit=coasting_active)
     
     if t - self.params_check_last_t >= self.params_check_freq:
       self.params_check_last_t = t
       self.update_op_params()
       self.MADS_lead_braking_enabled = self.MADS_enabled and self._params.get_bool("MADSLeadBraking")
+      self.coasting_brake_over_speed = self._params.get_bool("CoastingBrakeOverSpeed")
       accel_mode = int(self._params.get("AccelMode", encoding="utf8"))  # 0 = normal, 1 = sport; 2 = eco
       if accel_mode != self.accel_mode:
           cloudlog.info(f"Acceleration mode changed, new value: {accel_mode} = {['normal','sport','eco','creep'][accel_mode]}")
@@ -236,7 +259,20 @@ class Planner():
     # clip limits, cannot init MPC outside of bounds
     accel_limits_turns[0] = min(accel_limits_turns[0], self.a_desired)
     accel_limits_turns[1] = max(accel_limits_turns[1], self.a_desired)
-    self.mpcs['cruise'].set_accel_limits(accel_limits_turns[0], accel_limits_turns[1])
+    if coasting_active:
+      # split cruise authority: lower planner never brakes, upper planner never accelerates.
+      # Keep both ranges non-degenerate (>= 0.02 wide); when the overall a_max is <= 0
+      # (force_slow_decel / not active) keep the lower planner unsplit.
+      if accel_limits_turns[1] > 0.02:
+        self.mpcs['cruise'].set_accel_limits(max(0.0, accel_limits_turns[0]), accel_limits_turns[1])
+      else:
+        self.mpcs['cruise'].set_accel_limits(accel_limits_turns[0], accel_limits_turns[1])
+      self.cruise_over_enabled = accel_limits_turns[0] < min(0.0, accel_limits_turns[1]) - 0.02
+      if self.cruise_over_enabled:
+        self.mpcs['cruise_over'].set_accel_limits(accel_limits_turns[0], min(0.0, accel_limits_turns[1]))
+    else:
+      self.cruise_over_enabled = False
+      self.mpcs['cruise'].set_accel_limits(accel_limits_turns[0], accel_limits_turns[1])
 
     # ensure lower accel limit (for braking) is lower than target acc for custom controllers.
     accel_limits = [min(accel_limits_turns[0], a_mpc['custom']), accel_limits_turns[1]]
@@ -298,11 +334,23 @@ class Planner():
           self.mpcs[key].reset_mpc()
           continue
 
-        self.mpcs[key].set_cur_state(self.v_desired, self.a_desired)
-        self.mpcs[key].update(sm['carState'], sm['radarState'], v_cruise, a_mpc[key], active_mpc[key])
+        if key == 'cruise_over':
+          if not coasting_active or not self.cruise_over_enabled:
+            continue
+          # only owns the plan at/above set speed; with brake-over-speed off, the lower
+          # (a >= 0) planner saturating at a ~ 0 gives pure coasting above set speed
+          active_mpc[key] = self.v_desired >= v_cruise and self.coasting_brake_over_speed
+          if not active_mpc[key]:
+            continue
+          self.mpcs[key].set_cur_state(self.v_desired, self.a_desired)
+          self.mpcs[key].update(sm['carState'], sm['radarState'], v_cruise_over, a_mpc[key], active_mpc[key])
+        else:
+          self.mpcs[key].set_cur_state(self.v_desired, self.a_desired)
+          self.mpcs[key].update(sm['carState'], sm['radarState'], v_cruise, a_mpc[key], active_mpc[key])
         # picks slowest solution from accel in ~0.2 seconds
         if self.mpcs[key].status and active_mpc[key] and self.mpcs[key].a_solution[5] < next_a:
-          self.longitudinalPlanSource = c_source if key == 'custom' else key
+          # 'cruise_over' is not a cereal LongitudinalPlanSource enum value; publish it as 'cruise'
+          self.longitudinalPlanSource = c_source if key == 'custom' else ('cruise' if key == 'cruise_over' else key)
           self.v_desired_trajectory = self.mpcs[key].v_solution[:CONTROL_N]
           self.a_desired_trajectory = self.mpcs[key].a_solution[:CONTROL_N]
           self.j_desired_trajectory = self.mpcs[key].j_solution[:CONTROL_N]
@@ -401,7 +449,7 @@ class Planner():
 
     pm.send('longitudinalPlan', plan_send)
 
-  def mpc_solutions(self, enabled, v_ego, a_ego, v_cruise, sm):
+  def mpc_solutions(self, enabled, v_ego, a_ego, v_cruise, sm, suppress_speed_limit=False):
     # Update controllers
     self.vision_turn_controller.update(enabled, v_ego, a_ego, v_cruise, sm)
     self.events = Events()
@@ -414,7 +462,8 @@ class Planner():
     if self.vision_turn_controller.is_active:
       a_solutions['turn'] = self.vision_turn_controller.a_target
 
-    if self.speed_limit_controller.is_active:
+    # Over-speed coasting suppresses speed-limit deceleration (turns keep full authority).
+    if self.speed_limit_controller.is_active and not suppress_speed_limit:
       a_solutions['limit'] = self.speed_limit_controller.a_target
 
     if self.turn_speed_controller.is_active:
@@ -424,6 +473,7 @@ class Planner():
 
     a_sol = {
       'cruise': a_ego,  # Irrelevant
+      'cruise_over': a_ego,  # Irrelevant
       'lead0': a_ego,   # Irrelevant
       'lead1': a_ego,   # Irrelevant
       'lead0p1': a_ego,   # Irrelevant
@@ -432,6 +482,7 @@ class Planner():
 
     active_sol = {
       'cruise': True,  # Irrelevant
+      'cruise_over': False,  # only activated when over-speed coasting is on
       'lead0': True,   # Irrelevant
       'lead1': True,   # Irrelevant
       'lead0p1': True,   # Irrelevant

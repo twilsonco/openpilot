@@ -180,12 +180,12 @@ TogglesPanel::TogglesPanel(QWidget *parent) : QWidget(parent) {
                                   this));
   toggles.append(new ParamControl("Coasting",
                                   "[GM] Coasting (tap me)",
-                                  "OP will allow the car to coast above the set speed rather than use engine/regen/friction braking. If this toggle is enabled, then you can toggle coasting while driving by tapping the on-screen max speed indicator, but you can only disable coasting while driving if you're traveling below your set speed (or at any speed if you have the \"Engine/regen braking\" toggle enabled).",
+                                  "OP coasts between the set speed and the over-speed cap instead of braking to hold the set speed (planner-level: the cruise planner only accelerates, a second planner brakes back to the cap). Toggle while driving by tapping the on-screen max speed indicator; takes effect immediately.",
                                   "../assets/offroad/icon_car_pedal.png",
                                   this));
   toggles.append(new ParamControl("CoastingBrakeOverSpeed",
-                                  "[GM] Coast: brake 15% over set speed",
-                                  "When coasting, start applying cruise braking when 15% over set speed.",
+                                  "[GM] Coast: brake back to over-speed cap",
+                                  "When coasting, use a second cruise planner to smoothly decelerate back to the over-speed cap (set speed + margin) when exceeded. When off, coasting never brakes above set speed.",
                                   "../assets/offroad/icon_speed_offset.png",
                                   this));
   toggles.append(new ParamControl("CoastingDL",

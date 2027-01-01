@@ -37,7 +37,7 @@ outside the ceilings enforced in `panda/board/safety/safety_gm.h`.
   Key: `CarState` (`carstate.py:46`), `ev_regen_accel` (`carstate.py:42`),
   `GEAR_SHIFTER2` (`carstate.py:32`), `update` (`carstate.py:253`),
   `get_can_parser` (`carstate.py:623`), `get_chassis_can_parser` (`carstate.py:704`),
-  `get_loopback_can_parser` (`carstate.py:720`).
+  `get_loopback_can_parser` (`carstate.py:703`).
 - `carcontroller.py` (412 L, 246 commits) — tx side. Key: `CarController` (`carcontroller.py:48`),
   `update` (`carcontroller.py:115`), `ONE_PEDAL_ALLOWED_GEARS` (`carcontroller.py:46`).
 - `values.py` (177 L, 78 commits) — constants only. Key: `CarControllerParams` (`values.py:10`),
@@ -79,7 +79,7 @@ outside the ceilings enforced in `panda/board/safety/safety_gm.h`.
 |---|---|
 | `self.is_ev` (`carstate.py:91`) | Gate for every EV path (regen paddle, HVB, one-pedal, coast) |
 | `self.do_sng` (`carstate.py:92`) | 2017 Volt only: no ACC auto-resume from full stop |
-| `self.coasting_dl_enabled` (`carstate.py:136`) | `is_ev` and `Params("CoastingDL")` — D/L coast control |
+| `self.coasting_dl_enabled` (`carstate.py:136`) | `is_ev` and `Params("CoastingDL")` — D/L coast control; toggle block (`carstate.py:547-560`) publishes `ret.coastingActive`, consumed by the planner-level dual-MPC coasting ([`selfdrive/controls/lib/AGENTS.md`](../../controls/lib/AGENTS.md) §6) — no actuator-level scaling remains in `carcontroller.py` |
 | `self.hvb_wattage_bp` (`carstate.py:192`) | `[0., 53.]` kW → brake-indicator scale (HV saturation) |
 | `self.hvb_wattage` (`carstate.py:54`) | FirstOrderFilter of HVB V·I, alpha from `MET_power_meter_smoothing_factor` |
 | `pt_cp.vl["EBCMRegenPaddle"]` (`carstate.py:399`) | Regen paddle → `ret.regenPaddlePressed` (`carstate.py:400`) |
@@ -110,7 +110,7 @@ outside the ceilings enforced in `panda/board/safety/safety_gm.h`.
   `MADS_OP_*` (one-pedal decel/rate limits — `carcontroller.py:98`),
   `MADS_lead_braking_min_lead_dist_m` (lead-closer-than-X force of MADS lead braking with one-time-stop
   decel floor — `carcontroller.py:172`),
-  `MISC_coasting_speed_over`, `MET_power_meter_smoothing_factor`,
+  `MET_power_meter_smoothing_factor` (`carstate.py:54`, `:216`),
   `TUNE_LONG_gas_overlap_cutoff` (→ global `GAS_PRESSED_THRESHOLD`, `carstate.py:29`),
   `TUNE_LAT_min_steer_speed_mph` (`carcontroller.py:61`), `TUNE_LAT_type` and the `TUNE_LAT_*`
   controller families via the override block (`interface.py:525`), plus `TUNE_LONG_kp`,

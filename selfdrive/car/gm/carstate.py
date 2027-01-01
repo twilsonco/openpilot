@@ -167,7 +167,7 @@ class CarState(CarStateBase):
     self.pitch_ema = 1/100
     self.pitch_future_time = 0.5 # seconds
     
-    # similar to over-speed coast braking, lockout coast/one-pedal logic first for engine/regen braking, and then for actual brakes.
+    # lockout coast/one-pedal logic first for engine/regen braking, and then for actual brakes.
     # gas lockout lookup tables:
     self.lead_v_rel_long_gas_lockout_bp, self.lead_v_rel_long_gas_lockout_v = [[-12 * CV.MPH_TO_MS, -8 * CV.MPH_TO_MS], [1., 0.]] # pass-through all engine/regen braking for v_rel < -15mph
     self.lead_v_long_gas_lockout_bp, self.lead_v_long_gas_lockout_v = [[6. * CV.MPH_TO_MS, 12. * CV.MPH_TO_MS], [1., 0.]] # pass-through all engine/regen braking for v_lead < 4mph
@@ -284,6 +284,7 @@ class CarState(CarStateBase):
       self.update_op_params(t)
       set_v_cruise_offset(self._op_params.get('MISC_set_speed_offset_mph') if self.cruise_offset_enabled else 0)
       self.coasting_allowed = self._params.get_bool("Coasting")
+      self.coasting_dl_enabled = self.is_ev and self._params.get_bool("CoastingDL")
       self.regen_paddle_pause_steering = self._params.get_bool("MADSRegenPaddleSteeringPause")
       self.coasting_enabled = self.coasting_allowed and self._params.get_bool("CoastingActive")
       accel_mode = int(self._params.get("AccelMode", encoding="utf8"))  # 0 = normal, 1 = sport; 2 = eco
