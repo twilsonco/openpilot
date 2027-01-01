@@ -717,32 +717,36 @@ static void update_state(UIState *s) {
     if (scene.adjacent_lead_info_print_enabled){
       scene.adjacent_lead_left_ttp_str = "";
       scene.adjacent_lead_right_ttp_str = "";
-      if (!scene.adjacent_lead_info_print_at_lead){
-        // left leads
-        {
-          auto leads = radar_state.getLeadsLeft();
-          std::vector<LeadData> leads_vec;
-          leads_vec.reserve(leads.size());
-          for (auto const & l : leads){
-            leads_vec.push_back(l);
-          }
-          std::sort(leads_vec.begin(), leads_vec.end(), [](LeadData const & a, LeadData const & b){return a.getVLat() > b.getVLat();});
+      // left leads
+      {
+        auto leads = radar_state.getLeadsLeft();
+        std::vector<LeadData> leads_vec;
+        leads_vec.reserve(leads.size());
+        for (auto const & l : leads){
+          leads_vec.push_back(l);
+        }
+        std::sort(leads_vec.begin(), leads_vec.end(), [](LeadData const & a, LeadData const & b){return a.getVLat() > b.getVLat();});
+        if (!scene.adjacent_lead_info_print_at_lead){
           scene.adjacent_leads_left_str = "";
-          char val[16];
-          int cnt = 0;
-          for (int i = 0; i < leads_vec.size(); ++i){
-            if (i == 0 && leads_vec[i].getVRel() < 0.0 && leads_vec[i].getVLead() > 0.0){
-              float const v = leads_vec[i].getVRel();
-              float const d = leads_vec[i].getDRel();
-              float ttp = -d / v;
-              if (ttp > 99.0){
-                scene.adjacent_lead_left_ttp_str = "99s+"; 
-              }
-              else{
-                snprintf(val, sizeof(val), "%.0fs", ttp);
-                scene.adjacent_lead_left_ttp_str = val;
-              }
+        }
+        char val[16];
+        int cnt = 0;
+        for (int i = 0; i < leads_vec.size(); ++i){
+          // ttp is printed along the bottom in both printing styles
+          if (i == 0 && leads_vec[i].getVRel() < 0.0 && leads_vec[i].getVLead() > 0.0){
+            float const v = leads_vec[i].getVRel();
+            float const d = leads_vec[i].getDRel();
+            float ttp = -d / v;
+            if (ttp > 99.0){
+              scene.adjacent_lead_left_ttp_str = "99s+";
             }
+            else{
+              snprintf(val, sizeof(val), "%.0fs", ttp);
+              scene.adjacent_lead_left_ttp_str = val;
+            }
+          }
+          // bottom speed list only when speeds aren't printed at the leads themselves
+          if (!scene.adjacent_lead_info_print_at_lead){
             if (cnt > 0){
               scene.adjacent_leads_left_str += " ";
             }
@@ -751,31 +755,35 @@ static void update_state(UIState *s) {
             cnt++;
           }
         }
-        // right leads
-        {
-          auto leads = radar_state.getLeadsRight();
-          std::vector<LeadData> leads_vec;
-          leads_vec.reserve(leads.size());
-          for (auto const & l : leads){
-            leads_vec.push_back(l);
-          }
-          std::sort(leads_vec.begin(), leads_vec.end(), [](LeadData const & a, LeadData const & b){return a.getVLat() < b.getVLat();});
+      }
+      // right leads
+      {
+        auto leads = radar_state.getLeadsRight();
+        std::vector<LeadData> leads_vec;
+        leads_vec.reserve(leads.size());
+        for (auto const & l : leads){
+          leads_vec.push_back(l);
+        }
+        std::sort(leads_vec.begin(), leads_vec.end(), [](LeadData const & a, LeadData const & b){return a.getVLat() < b.getVLat();});
+        if (!scene.adjacent_lead_info_print_at_lead){
           scene.adjacent_leads_right_str = "";
-          char val[16];
-          int cnt = 0;
-          for (int i = 0; i < leads_vec.size(); ++i){
-            if (i == 0 && leads_vec[i].getVRel() < 0.0 && leads_vec[i].getVLead() > 0.0){
-              float const v = leads_vec[i].getVRel();
-              float const d = leads_vec[i].getDRel();
-              float ttp = -d / v;
-              if (ttp > 99.0){
-                scene.adjacent_lead_right_ttp_str = "99s+"; 
-              }
-              else{
-                snprintf(val, sizeof(val), "%.0fs", ttp);
-                scene.adjacent_lead_right_ttp_str = val;
-              }
+        }
+        char val[16];
+        int cnt = 0;
+        for (int i = 0; i < leads_vec.size(); ++i){
+          if (i == 0 && leads_vec[i].getVRel() < 0.0 && leads_vec[i].getVLead() > 0.0){
+            float const v = leads_vec[i].getVRel();
+            float const d = leads_vec[i].getDRel();
+            float ttp = -d / v;
+            if (ttp > 99.0){
+              scene.adjacent_lead_right_ttp_str = "99s+";
             }
+            else{
+              snprintf(val, sizeof(val), "%.0fs", ttp);
+              scene.adjacent_lead_right_ttp_str = val;
+            }
+          }
+          if (!scene.adjacent_lead_info_print_at_lead){
             if (cnt > 0){
               scene.adjacent_leads_right_str += " ";
             }
