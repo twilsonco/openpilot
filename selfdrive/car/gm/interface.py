@@ -840,6 +840,16 @@ class CarInterface(CarInterfaceBase):
 
     self.frame += 1
 
+    # After a one-time one-pedal stop, revert to regular auto-hold: once stopped with the paddle
+    # released (and the release-window elapsed), disable temporary one-pedal mode so a later paddle
+    # tap releases the brakes like regular auto-hold. Conditions mirror the regular auto-hold hold
+    # branch gate in carcontroller.update() so the hand-over never opens a brake gap.
+    if (self.CS.one_pedal_mode_temporary and self.CS.autoHold and not self.CS.regen_paddle_pressed
+        and self.CS.out.vEgo < 0.02 and t - self.CS.regen_paddle_released_last_t >= 1.0
+        and self.CS.time_in_drive_autohold >= self.CS.MADS_long_min_time_in_drive):
+      self.CS.one_pedal_mode_active = False
+      self.CS.one_pedal_mode_temporary = False
+
     # Release Auto Hold and creep smoothly when regenpaddle pressed
     if t - self.CS.regen_paddle_released_last_t < 1.0 and self.CS.autoHold and not self.CS.one_pedal_mode_active:
       self.CS.autoHoldActive = False

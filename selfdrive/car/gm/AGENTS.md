@@ -90,7 +90,8 @@ outside the ceilings enforced in `panda/board/safety/safety_gm.h`.
 | `candidate in [CAR.VOLT` (`interface.py:353`) | Volt geometry: mass 1607 kg, wheelbase 2.69, steerRatio 17.7, `centerToFront = 0.45 * ret.wheelbase` (`interface.py:362`), delay 0.18 |
 | `FluxModel` torque NNFF (`interface.py:285`) | NNFF torque model; steer-angle twin at (`interface.py:293`) — both absolute install paths |
 | `EventName.regenPaddleSteeringPaused` (`interface.py:723`) | Regen paddle held → pause MADS steering |
-| auto-hold release on paddle (`interface.py:844`) | Paddle release + `autoHold` → release and creep smoothly |
+| Revert to regular auto-hold after one-time stop (`interface.py:843`) | Stopped + paddle released ≥1 s + `autoHold` → clears temporary one-pedal so a paddle tap releases brakes |
+| auto-hold release on paddle (`interface.py:854`) | Paddle release + `autoHold` → release and creep smoothly |
 | `self.params.update_gas_brake_threshold` (`carcontroller.py:164`) | Per-frame gas↔regen brake threshold (ICE-aware, one-pedal variant `carcontroller.py:162`) |
 | `ONE_PEDAL_ALLOWED_GEARS` (`carcontroller.py:46`) | One-pedal PID only in LOW / REGEN_PADDLE_LOW / REGEN_PADDLE_DRIVE |
 | `CS.hvb_wattage.x` (`carcontroller.py:311`) | Brake-percent UI estimate from HV saturation (also `carcontroller.py:307`, `carcontroller.py:313`) |
