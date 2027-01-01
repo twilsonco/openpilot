@@ -28,7 +28,8 @@ only through `CarParams`, `CarState.events`, op-params and `Params` keys.
 `radard.py` | Track Kalman filters, lead matching to model path/lanelines, long-range leads (§5) |
 `lib/` | Control law — see [`selfdrive/controls/lib/AGENTS.md`](lib/AGENTS.md) |
 `tests/` | `tests/test_alerts.py`, `tests/test_clustering.py`, `tests/test_dynamic_follow.py`,
-`tests/test_following_distance.py`, `tests/test_lateral_mpc.py`, `tests/test_startup.py` |
+`tests/test_following_distance.py`, `tests/test_lateral_mpc.py`, `tests/test_drive_helpers.py`
+(cruise set-speed grid snapping), `tests/test_startup.py` |
 `__init__.py` | package marker (0 L) |
 
 ## 3. `controlsd.py` — 100 Hz loop

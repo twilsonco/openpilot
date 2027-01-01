@@ -40,7 +40,7 @@ INDI controllers import `apply_toyota_steer_torque_limits` + `toyota.values.CarC
 controllers selected by op-param (§5); `latcontrol.py` is the `LatControl` ABC (`latcontrol.py:9`,
 `MIN_STEER_SPEED` `:6`); `latcontrol_pid.py` is the Volt's stock tune, `latcontrol_angle.py` = no control |
 `alertmanager.py` | `AlertManager` (`alertmanager.py:29`), `set_offroad_alert` (`alertmanager.py:18`); offroad strings from `alerts_offroad.json` (`Offroad_ChargeDisabled`, …) |
-`drive_helpers.py` | Shared constants + helpers: `CONTROL_N`/`LAT_MPC_N`/`LON_MPC_N` (`drive_helpers.py:17-19`), `ClusterSpeed` (op-param tag `drive_helpers.py:69`), `apply_deadzone` |
+`drive_helpers.py` | Shared constants + helpers: `CONTROL_N`/`LAT_MPC_N`/`LON_MPC_N` (`drive_helpers.py:17-19`), `ClusterSpeed` (op-param tag `drive_helpers.py:69`), `apply_deadzone`; `update_v_cruise` short-press snaps to the next/previous `5k + V_CRUISE_OFFSET` set-speed grid point (`drive_helpers.py:141`, tested `selfdrive/controls/tests/test_drive_helpers.py`) |
 `pid.py` · `vehicle_model.py` | `PIDController` (`pid.py:17`, extra error gains `k_11`/`k_12`/`k_13`) · `VehicleModel` bicycle model (`vehicle_model.py:26`, `ACCELERATION_DUE_TO_GRAVITY` `:23`) |
 `cluster/` | Vendored `fastcluster` C++ lead clustering (`cluster/fastcluster.cpp`, `cluster/fastcluster_py.py`, `cluster/SConscript`) used by `radard` |
 `lateral_mpc/` · `lead_mpc_lib/` · `longitudinal_mpc_lib/` | ACADOS-generated MPCs (`lateral_mpc/lateral_mpc.c`, `lead_mpc_lib/longitudinal_mpc.c`, `longitudinal_mpc_lib/longitudinal_mpc.c`), each with `*/generator.cpp` + `*/libmpc_py.py` — edit the generator and rebuild, never the exported C |

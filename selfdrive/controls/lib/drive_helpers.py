@@ -138,7 +138,8 @@ def update_v_cruise(v_cruise_kph, buttonEvents, enabled, cur_time, accel_pressed
           if not b.pressed:
             if b.type == car.CarState.ButtonEvent.Type.accelCruise:
               if (not fastMode):
-                v_cruise_kph += V_CRUISE_DELTA - (v_cruise_kph % V_CRUISE_DELTA - V_CRUISE_OFFSET)
+                # step to the next V_CRUISE_DELTA*k + V_CRUISE_OFFSET grid point (least positive distance)
+                v_cruise_kph += ((V_CRUISE_OFFSET - v_cruise_kph - 1) % V_CRUISE_DELTA) + 1
             elif b.type == car.CarState.ButtonEvent.Type.decelCruise:
               if (not fastMode):
                 if gas_pressed:
